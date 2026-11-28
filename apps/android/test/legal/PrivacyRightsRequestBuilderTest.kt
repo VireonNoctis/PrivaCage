@@ -53,7 +53,7 @@ class PrivacyRightsRequestBuilderTest {
         assertNull(normal.extendedResponseDueOn)
         assertEquals(LocalDate.parse("2026-10-15"), extended.acknowledgementReminderOn)
         assertEquals(LocalDate.parse("2026-12-29"), extended.extendedResponseDueOn)
-        assertTrue(normal.responsePeriodNote.contains("10-business-day"))
+        assertTrue(normal.responsePeriodNote.contains("10 business days"))
         assertTrue(normal.responsePeriodNote.contains("45-calendar-day"))
         assertTrue(normal.responsePeriodNote.contains("receipt date as day one"))
     }
