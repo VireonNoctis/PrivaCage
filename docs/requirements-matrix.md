@@ -3,7 +3,8 @@
 **Baseline:** 29 November 2026  
 **Repository:** \`VireonNoctis/PrivaCage\`  
 **Working branch:** \`fix/california-drop-consumer-entrypoint\` (existing PR #26 only)  
-**Baseline commit:** \`202951e3cab0e86844f2b33143f6bbd3fd528c60\`
+**Initial matrix baseline:** 202951e3cab0e86844f2b33143f6bbd3fd528c60  
+**Engineering baseline for this update:** 5d215d3549ada606fd93f62988ea50ce5490f659
 
 This is the delivery control matrix for the product vision in [READMEFINAL.md](../READMEFINAL.md). It is deliberately evidence-led: a green CI run does not satisfy physical-device, OEM, legal, entitlement, deployment, or operator gates. Update each row when implementation, dependencies, tests, or external evidence change. Keep the product vision intact even when a platform cannot provide the requested authority.
 
@@ -19,7 +20,7 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 
 | ID | Requirement | Dependency / integration path | Status at baseline | Evidence and remaining gate |
 |---|---|---|---|---|
-| P01 | Recommended/advanced first-run setup with a preview of every rule | Android UI → rule model → DNS/policy configuration stores → enforcement adapter → verified result and rollback | Planned | READMEFINAL target flow; no complete setup wizard or end-to-end rule preview. |
+| P01 | Recommended/advanced first-run setup with a preview of every rule | Android UI → DNS setup planner → canonical tracker catalogue + manual rules → encrypted DNS configuration store → existing DNS VPN adapter | Partial (Android DNS-only slice implemented; exact-head verification pending) | DnsSetupWizardActivity previews every unique selected hostname, resolver and transport; recommended selects active/high-confidence domain indicators; advanced selects individual active domain indicators; manual rules remain editable. It does not start the VPN, implement per-app permission controls, fake data, legal submission, or cross-platform onboarding. Full target remains incomplete. |
 | P02 | Privacy-focused app-alternative directory and sequential queue | Shared catalogue → strict Android parser → filter/selection state → per-entry source review → external source → Android installer/package visibility | Implemented verification pending | 29 entries; PR #26 adds first-use guidance and review fingerprint gate. JVM contract tests and Android build must pass on the resulting head; physical-device UI/package-visibility validation remains. External installation is intentionally not automated. |
 | P03 | Normal and technical-detail live activity log | OS/DNS adapters → typed evidence event → bounded local store → two formatters → UI; provenance must survive every boundary | Partial | Optional encrypted DNS history exists. Broad cross-app syscall, sensor, clipboard and API interception is not available to stock Android/iOS apps. |
 | P04 | Per-app permission controls | Stock Android settings handoff and read-only audit; elevated AppOps requires a separate authorized root/system adapter and rollback | Partial | Launcher-visible permission declarations/grants and drift baseline exist; stock mutation is OS-owned. Root/system behavior is not implemented. |
@@ -57,7 +58,8 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 | I08 | Metadata JNI | Android UI → JNI adapter → Rust bounded format parser → structured result → output verifier | Implemented verification pending | Rust core CI passes; device ABI/JNI and document-provider behavior remain. |
 | I09 | Windows policy backup | Go CLI → restricted backup → allowlisted registry/firewall changes → readback → restore | Implemented verification pending | CI validates supported paths; actual Windows edition and management-policy interactions remain. |
 | I10 | Android source-review ledger | Catalogue entry + selected source → domain-separated SHA-256 fingerprint → bounded local JSON ledger → review gate before external handoff | Implemented verification pending | New JVM tests cover exact-source/content binding, persistence shape, stale entries and invalid ledger data; exact-head Android build/CI and physical-device interaction remain. |
-| I11 | Android DNS destination review | Encrypted `LocalDnsEventHistory` → validated typed observations → IDN/hostname normalization → bounded grouping → tracker-domain classifier → user-triggered Android view | Partial; JVM tests and APK build passed on code head `c188ee4` | Only forwarded DNS queries in the current retained 100-event window are grouped. The view omits socket-owner attribution and explicitly does not prove a connection, data transfer, or initiating app. It has no persistent per-app baseline. |
+| I11 | Android DNS destination review | Encrypted LocalDnsEventHistory → validated typed observations → IDN/hostname normalization → bounded grouping → tracker-domain classifier → user-triggered Android view | Partial; JVM tests and APK build passed on code head c188ee4 | Only forwarded DNS queries in the current retained 100-event window are grouped. The view omits socket-owner attribution and explicitly does not prove a connection, data transfer, or initiating app. It has no persistent per-app baseline. |
+| I12 | Guided DNS setup configuration contract | Canonical tracker catalogue → DnsSetupPlanner → exact unique hostname set + manual rules → LocalDnsConfigurationStore.encode/save → VPN service configuration read | Implemented verification pending | The wizard uses the existing encrypted schema rather than a parallel store. Planner tests cover recommendation filtering, advanced selection, duplicate domains and invalid hostnames. Exact-head Android CI and physical-device UX/lifecycle verification remain. |
 
 ## Cross-cutting privacy and security safeguards
 
@@ -72,7 +74,7 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 | S07 | Fail-closed behavior and recoverable errors | Parsers, VPN, stores, sync, rights tracker, Windows policy writer, UI | Partial | Many local paths preserve ciphertext/baselines and reject malformed input; end-to-end failure/recovery matrix is still required. |
 | S08 | Reversible system changes | Windows policy writes and any future elevated Android adapter | Implemented verification pending | Windows has backup/readback/restore; no stock Android package-disable controls or unimplemented elevated adapter. |
 | S09 | Honest capability boundaries | UI labels, README, architecture, threat model, legal copy, platform-specific screens | Partial | Existing docs explicitly limit DNS, OEM, iOS and static-scan claims; continue parity checks against every user-facing control. |
-| S10 | Accessibility and complete UI states | Android Views, Svelte routes, forms, dialogs, loading/error/empty/disabled/focus states | Partial | Design guidance exists; systematic device/browser accessibility and interaction audit remains. |
+| S10 | Accessibility and complete UI states | Android Views, Svelte routes, forms, dialogs, loading/error/empty/disabled/focus states | Partial | The guided DNS wizard includes local-load, unavailable, invalid-selection, exact-preview, disabled and save-failure states. Systematic TalkBack, narrow-screen, device and browser accessibility/interaction review remains. |
 | S11 | Secrets and sensitive data in logs | All platforms, build workflows, diagnostics, exports and exceptions | Implemented verification pending | Redaction and bounded diagnostics exist in parts; run secret scanning and review new error paths before release. |
 
 ## Platform capability matrix
@@ -104,13 +106,13 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 | T12 | Legal publication | Qualified review of templates, jurisdiction applicability, controller details, privacy policy and terms | Blocked externally; documents remain drafts. |
 | T13 | Production web deployment | HTTPS, same-origin reverse proxy, trusted-proxy configuration, 404, headers, logs and rollback | Implemented verification pending; CI is not deployment evidence. |
 | T14 | Release security gate | Telemetry/dependency inventory, secret scan, bounds, redaction, provenance, accessibility, rollback, claim/code parity | Partial; no single release gate yet proves all controls. |
+| T15 | Guided DNS setup workflow | Planner unit tests, Android compile/APK, encrypted-store integration, MainActivity return path and save-failure handling | Implemented verification pending | DnsSetupPlannerTest covers profile filtering and selection contracts; exact-head Android app/DNS workflow must compile the activity and execute all Android JVM tests. Device UI, configuration reload after activity return and active-session restart messaging require physical-device validation. |
 
 ## Current code-bearing CI snapshot — 29 November 2026
 
-- **Code-bearing head:** `c188ee40b80e768dc8302743b67dffb0fe7312c2` on PR #26.
-- **8 of 9 PR workflows passed** at the time of this snapshot: Repository health, portable audit checkpoint verifier, tracker intelligence, Rust PCAGE crypto core, Web Console Validation, Android privacy suite, Android DNS policy core, and Android app/DNS core.
-- **Windows privacy baseline auditor:** still in progress (the upstream Win11Debloat Pester suite was running); no final result is claimed here.
-- Android `:testDebugUnitTest` passed in the DNS-core, privacy-suite, and app/DNS workflows. The debug APK built, and the app workflow's Go privacy/catalogue validation steps passed.
+- **Pre-wizard code-bearing head:** c188ee40b80e768dc8302743b67dffb0fe7312c2 on PR #26; this historical snapshot does not verify the guided setup activity.
+- The guided DNS setup change is pending exact-head CI on its new commit. Do not mark T15 or P01 verified until Android compile, unit tests and the MainActivity/store integration pass.
+- Physical-device UI, active VPN restart behavior, Android Keystore lifecycle, and resolver interoperability remain external validation gates.
 - The performance workflow completed, but its emulator benchmark step was skipped because the hosted runner did not expose readable/writable `/dev/kvm`; no performance measurements were collected.
 - This is CI evidence only. Physical Android/OEM/Keystore/VPN/SAF validation, Windows edition/MDM rollback validation, and other external gates remain separate.
 

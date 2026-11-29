@@ -40,6 +40,7 @@ Features do not all have the same maturity. A coded path is not the same as a te
 |---|---|---|
 | Tracker intelligence | Expanded catalogue; schema v1 | 25 source-backed indicator records with typed domain/SDK indicators, confidence, status, review date and evidence links. Useful but not comprehensive. |
 | Android DNS policy | Implemented core | Validates a restricted classic-DNS subset, normalizes host rules, and produces explicit allow/block/malformed results. |
+| Guided DNS setup | Partial; local rule-planning and encrypted-save flow | Recommended and advanced profiles preview the complete hostname set, exclude review-only/SDK-only catalogue indicators, preserve manual rules, and save through the same encrypted configuration store. Saving does not start the VPN or configure OS permissions. |
 | Android DNS packet engine | IPv4 + constrained IPv6 UDP-DNS path | Validates packet lengths/checksums, blocks configured names, forwards allowed queries, and builds packet responses. IPv6 extension headers, fragments and jumbograms are intentionally rejected. |
 | Android VPN adapter | Early implementation; device validation pending | Routes only the configured virtual IPv4/IPv6 DNS endpoints, protects upstream sockets, supports optional DNS-over-TLS, and reports aggregate counters. It is not a general traffic VPN. |
 | DNS event history and destination review | Partial; opt-in and local | Optional encrypted history is capped at 100 events with 1/7/30-day retention. A user-triggered review groups valid forwarded DNS hostnames and shows first/last retained observation, query count and tracker-catalog context; it does not identify an initiating app or prove a connection/data transfer. |
@@ -98,6 +99,8 @@ The Android app and web console use a strict black-and-white interface, monospac
 ## Android DNS policy and packet engine
 
 The Android DNS policy engine, packet codecs, VPN adapter, audit models, cryptography, metadata and rights modules live together under `apps/android/main/<feature>/`, with matching tests under `apps/android/test/<feature>/`.
+
+The guided DNS setup activity offers a recommended profile of active, high-confidence domain indicators and an advanced per-hostname selection from active catalogue records. It preserves other saved hostnames as separately editable manual rules, previews the complete unique set and upstream transport, and saves through the same encrypted configuration store used by the VPN service. It does not start the VPN or change OS-owned settings.
 
 ### What it does
 
