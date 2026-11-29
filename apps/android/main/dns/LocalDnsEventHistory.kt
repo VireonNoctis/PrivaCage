@@ -29,6 +29,12 @@ import javax.crypto.SecretKey
  * The owner UID is best-effort socket ownership, not guaranteed attribution to the app that
  * originally requested a lookup. Android's system resolver may own the observed socket.
  */
+internal data class LocalDnsObservedEvent(
+    val timestamp: Instant,
+    val hostname: String,
+    val action: LocalDnsEventHistory.EventType
+)
+
 internal object LocalDnsEventHistory {
     const val KEY_ENABLED = "dns_event_history_enabled"
     // Legacy plaintext key: read only during the one-time encrypted migration.
@@ -406,6 +412,32 @@ internal object LocalDnsEventHistory {
             }
             RecordResult.RECORDED
         }
+    }
+
+    internal fun decodeObservedEvents(serialized: String?): List<LocalDnsObservedEvent>? {
+        val events = parseStoredEvents(serialized) ?: return null
+        val decoded = ArrayList<LocalDnsObservedEvent>(events.length())
+        for (index in 0 until events.length()) {
+            val event = events.optJSONObject(index) ?: return null
+            val action = eventTypeFromStoredAction(event.optString("action")) ?: return null
+            val timestamp = try {
+                Instant.parse(event.optString("timestamp"))
+            } catch (_: DateTimeParseException) {
+                return null
+            }
+            decoded += LocalDnsObservedEvent(
+                timestamp = timestamp,
+                hostname = event.optString("domain"),
+                action = action
+            )
+        }
+        return decoded
+    }
+
+    fun readObservedEvents(context: Context): List<LocalDnsObservedEvent>? {
+        val prefs = context.getSharedPreferences(PrivacyDnsVpnService.PREFERENCES_NAME, Context.MODE_PRIVATE)
+        val events = synchronized(this) { readAndPruneEvents(prefs, Instant.now()) } ?: return null
+        return decodeObservedEvents(events.toString())
     }
 
     fun read(context: Context, limit: Int = 30, catalog: List<TrackerSignature>? = null): List<String> {
