@@ -244,6 +244,7 @@ class DnsSetupWizardActivity : Activity() {
                     }
                 }
 
+                selectedDomains.retainAll(eligibleDomains)
                 loadComplete = true
                 setInputsEnabled(true)
                 suppressModeChange = true

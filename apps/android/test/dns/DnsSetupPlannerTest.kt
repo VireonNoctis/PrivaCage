@@ -105,6 +105,15 @@ class DnsSetupPlannerTest {
     }
 
     @Test
+    fun advancedSelectionRejectsNonCanonicalHostname() {
+        val catalog = listOf(indicator("active", domains = listOf("active.example")))
+
+        assertThrows(IllegalArgumentException::class.java) {
+            DnsSetupPlanner.advanced(catalog, setOf("ACTIVE.EXAMPLE"))
+        }
+    }
+
+    @Test
     fun malformedSelectedCatalogDomainFailsPolicyValidation() {
         val catalog = listOf(indicator("invalid", domains = listOf("bad_domain.example")))
 
