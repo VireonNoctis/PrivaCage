@@ -74,6 +74,7 @@ The Android app and web console use a strict black-and-white interface, monospac
 - On-device permission snapshots and comparison history.
 - A bundled, evidence-linked tracker catalogue.
 - Optional local DNS event history, disabled by default, encrypted at rest with an AES-GCM key in Android Keystore, with bounded retention controls; recorded events include the hostname, decision, and best-effort socket-owner label.
+- User-triggered DNS destination review groups valid hostnames from forwarded queries in retained encrypted history, showing first/last recorded time, query count, and tracker-catalog context. It does not identify the initiating app or prove a connection/data transfer.
 - Encrypted profile export/import through Android's document picker.
 - Local metadata inspection and separate cleaned copies for supported image formats.
 - A local encrypted app-policy review queue for launcher-visible package changes; optional app-open observations require Usage Access and use a bounded recent 24-hour window.
