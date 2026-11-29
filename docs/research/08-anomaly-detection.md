@@ -94,3 +94,10 @@ Minimum acceptance tests:
 - A known blocked host does not generate a “successful blocking” alert if the VPN was inactive.
 - Clearing a baseline actually deletes the stored summary and prevents old state from recreating alerts.
 - The user can inspect the specific observed event behind an alert.
+
+## Implementation status — 29 November 2026
+
+The open PR #26 contains a first, deliberately narrow Android destination-review slice. It reads the existing opt-in encrypted DNS history, considers only valid hostnames from forwarded DNS queries, groups them within the retained 100-event/1–30-day window, and displays first/last recorded timestamps, query counts, and bundled tracker-catalog context.
+
+The view excludes best-effort socket-owner labels and does not infer an initiating app, connection, data transfer, maliciousness, or a persistent baseline. This is a local destination summary, not the per-app anomaly detector described above. A broader implementation remains blocked on reliable, versioned app-attributed observations and a tested feedback/baseline lifecycle. The current slice adds no permission, background worker, notification, network request, or separate store.
+
