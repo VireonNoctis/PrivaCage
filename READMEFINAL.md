@@ -44,7 +44,7 @@ The table is intentionally conservative. A unit test proves only the behavior it
 - [Target feature set and delivery status](#target-feature-set-and-delivery-status)
 - [Target architecture](#target-architecture-not-a-claim-that-each-component-is-shipped)
 - [Historical proposed repo structure](#original-proposed-repo-structure-historical-design-reference)
-- [Target onboarding flow](#target-onboarding-flow-not-yet-shipped-as-specified)
+- [Target onboarding flow](#target-onboarding-flow-partially-implemented-full-target-not-shipped)
 - [Core modules](#core-modules--target-modules-and-implementation-state)
 - [Live log target design](#the-live-log-system-normal--cs-mode--target-design)
 - [Target data flow](#data-flow--target-pipeline-not-current-end-to-end-coverage)

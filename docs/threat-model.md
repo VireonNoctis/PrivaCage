@@ -15,6 +15,7 @@ This is a working threat model, not a security audit. Update it as executable co
 - Password characters and derived hashes during an explicitly requested local exposure check.
 - User-supplied offline password-hash range files and their claimed snapshot date.
 - User-saved device privacy snapshots, including the exposed Private DNS provider hostname and PrivaCage's own declared-permission list.
+- Integrity and clarity of the guided DNS rule preview, user-selected domain set, and encrypted DNS configuration.
 
 ## Threats
 
@@ -35,6 +36,8 @@ This is a working threat model, not a security audit. Update it as executable co
 - A user mistakes a password-hash corpus for an email/account breach database or treats a no-match as proof of password safety.
 - A user mistakes a manually saved device-settings comparison for a continuous event history, reliable change timestamp, or attribution of who changed a setting.
 - A user mistakes a first-seen forwarded DNS hostname for malicious activity, a completed network connection, data transfer, or a reliably identified initiating app.
+- A guided DNS preview differs from the saved rule set, or a stale selection/catalogue entry causes unexpected blocking or omitted rules.
+- A user interprets a saved DNS profile as active, complete traffic filtering, or proof of per-app tracking.
 
 ## Mitigations
 
@@ -49,6 +52,7 @@ This is a working threat model, not a security audit. Update it as executable co
 - Verify enforcement outcomes through the OS and surface failures.
 - Require evidence for app recommendations and prohibit paid placement.
 - Track request-submission evidence separately from company responses and confirmed deletion.
+- The guided DNS planner selects only active catalogue domain indicators; its recommended profile additionally requires high confidence. Advanced selections are validated against the current active-domain set, duplicate hostnames collapse to one preview rule, and the exact combined set is validated through the production configuration encoder before save. The wizard writes through the same encrypted DNS store used by the VPN service and never starts the VPN or changes OS settings.
 - The local password matcher consumes a dedicated CharArray, clears it and intermediate byte arrays, opens the range through a no-follow read-only channel, captures the size from that handle, reads no more than the captured bytes, and rejects overlong records before decoding. It validates 35-character uppercase suffix records for the selected five-character prefix file, enforces strict ordering, and fails closed on missing, symbolic-link, truncated or corrupt ranges. The SAF adapter reads only a user-selected manifest and one selected range through ContentResolver, enforces byte caps while copying them into private cache, and surfaces provider errors; it does not enumerate or copy the full corpus or persist URI grants. The Activity passes a per-check CancellationSignal to metadata queries and openAssetFileDescriptor; providers may ignore it, and already-blocked client reads may still delay cleanup. The selected range must match the password-derived prefix and its manifest digest/record count before a result is returned. This limits path substitution and unbounded line allocation but does not authenticate source provenance or remote-provider behavior. Its result is explicitly limited to the supplied snapshot and is not an account-breach or password-strength verdict.
 
 ## Additional mitigations
@@ -59,6 +63,7 @@ This is a working threat model, not a security audit. Update it as executable co
 - The offline password attestation requires an independently supplied public-key fingerprint and describes the signature as a local-key statement only; it never treats the embedded public key as a publisher identity or proof of dataset completeness. The key has no per-use user-authentication requirement, so code executing in the app process can request signatures; the attestation does not prove the app actually performed the check.
 - The device privacy timeline is off by default, saves only after an explicit user action, uses a separate purpose-bound Keystore AES-GCM envelope, and retains at most 30 records / 256 KiB. It records the device clock and only the exposed fields described in the Android guide; no background feed, actor attribution or other-app permission inventory is claimed.
 - The DNS destination review groups only valid hostnames from forwarded events in the currently retained encrypted history. It labels the earliest retained observation rather than claiming a durable baseline, excludes best-effort socket-owner labels, and states that DNS forwarding does not prove a connection or data transfer. Tracker matches remain endpoint indicators, not a runtime verdict.
+- If the guided DNS catalogue or encrypted configuration cannot be read, editing and saving are disabled. The UI distinguishes a saved configuration from an active tunnel and tells users that an already-running session must be restarted to consume new settings. Physical-device validation is still required for lifecycle, screen-reader and narrow-screen behavior.
 
 ## Non-goals and limits
 
