@@ -80,6 +80,7 @@ class DnsDestinationReviewTest {
         assertTrue(report.contains("does not prove that a connection or data transfer followed"))
         assertTrue(report.contains("No initiating-app attribution is made"))
         assertTrue(report.contains("earliest matching event in retained local history"))
+        assertTrue(result.single().catalogueContext.contains("context unavailable"))
         assertFalse(report.contains("malicious"))
         assertFalse(report.contains("app contacted"))
     }
