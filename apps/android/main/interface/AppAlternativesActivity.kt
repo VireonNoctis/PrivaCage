@@ -32,6 +32,7 @@ class AppAlternativesActivity : Activity() {
     private val selectedIds = linkedSetOf<String>()
     private val completedIds = linkedSetOf<String>()
     private val sourceSelections = mutableMapOf<String, String>()
+    private lateinit var sourceReviewLedger: AppAlternativeReviewLedger
 
     private var catalog: List<AppAlternative> = emptyList()
     private var activeReplacementFilter: String? = null
@@ -43,12 +44,20 @@ class AppAlternativesActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         restoreSelectionState()
+        sourceReviewLedger = restoreSourceReviewLedger()
         try {
             catalog = AppAlternativeCatalog.load(this)
             val validIds = catalog.mapTo(mutableSetOf()) { it.id }
             selectedIds.retainAll(validIds)
             completedIds.retainAll(validIds)
             sourceSelections.keys.retainAll(validIds)
+            sourceReviewLedger.retainCatalog(catalog)
+            if (!persistSourceReviewLedger()) {
+                stateWarning = listOfNotNull(
+                    stateWarning,
+                    "Existing source-review records could not be refreshed on disk; source review will be required again if the catalogue changes."
+                ).joinToString("\n")
+            }
             saveSelectionState()
         } catch (exception: Exception) {
             stateWarning = listOfNotNull(
@@ -150,6 +159,7 @@ class AppAlternativesActivity : Activity() {
         PrivaCageDesign.apply(this, root, scroll, statusView)
         scroll.addView(root)
         setContentView(scroll)
+        showDirectoryOnboardingIfNeeded()
     }
 
     private fun renderAlternatives() {
@@ -254,6 +264,15 @@ class AppAlternativesActivity : Activity() {
                     .takeIf { it >= 0 }
                 ?: 0
             sourceSpinner.setSelection(if (savedIndex >= 0) savedIndex else defaultIndex, false)
+            val sourceReviewStatus = TextView(this).apply {
+                textSize = 10f
+                typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                setPadding(0, dp(5), 0, dp(2))
+            }
+            val initialSource = alternative.sources.getOrNull(
+                if (savedIndex >= 0) savedIndex else defaultIndex
+            ) ?: alternative.sources.first()
+            renderSourceReviewStatus(sourceReviewStatus, alternative, initialSource)
             var spinnerReady = false
             sourceSpinner.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
                 override fun onNothingSelected(parent: AdapterView<*>?) = Unit
@@ -262,11 +281,19 @@ class AppAlternativesActivity : Activity() {
                     alternative.sources.getOrNull(position)?.let { source ->
                         sourceSelections[alternative.id] = source.id
                         saveSelectionState()
+                        renderSourceReviewStatus(sourceReviewStatus, alternative, source)
                     }
                 }
             }
             spinnerReady = true
             card.addView(sourceSpinner, matchWidth())
+            card.addView(sourceReviewStatus, matchWidth())
+            card.addView(Button(this).apply {
+                text = "Review selected source"
+                setOnClickListener {
+                    showSourceReviewDialog(alternative, selectedSource(alternative), openAfterReview = false)
+                }
+            }, matchWidth())
 
             val completion = CheckBox(this).apply {
                 text = "Mark complete manually (not verified)"
@@ -310,14 +337,135 @@ class AppAlternativesActivity : Activity() {
             Toast.makeText(this, message, Toast.LENGTH_LONG).show()
             return
         }
-        val selectedSourceId = sourceSelections[next.id]
-        val source = next.sources.firstOrNull { it.id == selectedSourceId } ?: next.sources.first()
-        openTrustedUrl(
-            source.url,
-            "Opened " + source.label + " for " + next.name +
-                ". Return here after installing; PrivaCage will refresh the package status. Android and the selected source retain control of download and install confirmation."
-        )
+        val source = selectedSource(next)
+        if (sourceReviewLedger.isReviewed(next, source)) {
+            openTrustedUrl(
+                source.url,
+                "Opened " + source.label + " for " + next.name +
+                    ". Return here after installing; Android and the selected source retain control of download and install confirmation."
+            )
+        } else {
+            showSourceReviewDialog(next, source, openAfterReview = true)
+        }
     }
+
+    private fun selectedSource(alternative: AppAlternative): AppAlternativeSource {
+        val selectedId = sourceSelections[alternative.id]
+        return alternative.sources.firstOrNull { it.id == selectedId } ?: alternative.sources.first()
+    }
+
+    private fun renderSourceReviewStatus(
+        view: TextView,
+        alternative: AppAlternative,
+        source: AppAlternativeSource
+    ) {
+        val reviewed = sourceReviewLedger.isReviewed(alternative, source)
+        view.text = if (reviewed) {
+            "SOURCE REVIEWED · \${source.label}"
+        } else {
+            "SOURCE REVIEW REQUIRED · \${source.label}"
+        }
+        view.setTextColor(if (reviewed) Color.rgb(175, 210, 190) else Color.LTGRAY)
+    }
+
+    private fun showSourceReviewDialog(
+        alternative: AppAlternative,
+        source: AppAlternativeSource,
+        openAfterReview: Boolean
+    ) {
+        val content = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(8), dp(20), dp(8))
+        }
+        content.addView(TextView(this).apply {
+            text = "\${alternative.name} replaces \${alternative.replaces} (\${alternative.category})."
+            textSize = 14f
+            setPadding(0, 0, 0, dp(10))
+        }, matchWidth())
+        content.addView(TextView(this).apply {
+            text = "Selected source: \${source.label}\\nDestination host: \${Uri.parse(source.url).host ?: "unavailable"}\\nURL: \${source.url}"
+            textSize = 12f
+            setTextIsSelectable(true)
+            setPadding(0, 0, 0, dp(10))
+        }, matchWidth())
+        content.addView(TextView(this).apply {
+            text = "Trade-offs\\n\${alternative.tradeoffs}\\n\\nEvidence\\n\${alternative.evidenceUrl}"
+            textSize = 12f
+            setPadding(0, 0, 0, dp(12))
+        }, matchWidth())
+        val acknowledgement = CheckBox(this).apply {
+            text = "I reviewed this alternative and the exact source destination."
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        content.addView(acknowledgement, matchWidth())
+
+        val dialog = AlertDialog.Builder(this)
+            .setTitle("Review source before leaving PrivaCage")
+            .setView(content)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton(if (openAfterReview) "Review and open source" else "Mark source reviewed", null)
+            .create()
+        dialog.setOnShowListener {
+            val confirm = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            confirm.isEnabled = false
+            acknowledgement.setOnCheckedChangeListener { _, checked -> confirm.isEnabled = checked }
+            confirm.setOnClickListener {
+                val previousFingerprint = sourceReviewLedger.reviewedFingerprint(alternative.id)
+                sourceReviewLedger.markReviewed(alternative, source)
+                if (!persistSourceReviewLedger()) {
+                    sourceReviewLedger.restoreReviewedFingerprint(alternative.id, previousFingerprint)
+                    dialog.dismiss()
+                    statusView.text = "Source review could not be saved. The external source was not opened; check available device storage and try again."
+                    renderAlternatives()
+                    return@setOnClickListener
+                }
+                dialog.dismiss()
+                renderAlternatives()
+                updateQueueStatus()
+                statusView.text = "Reviewed \${source.label} for \${alternative.name}. Source links do not verify downloads or installation."
+                if (openAfterReview) {
+                    openTrustedUrl(
+                        source.url,
+                        "Opened " + source.label + " for " + alternative.name +
+                            ". Return here after installing; Android and the selected source retain control of download and install confirmation."
+                    )
+                }
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showDirectoryOnboardingIfNeeded() {
+        if (preferences.getInt(KEY_ONBOARDING_VERSION, 0) >= ONBOARDING_VERSION) return
+        AlertDialog.Builder(this)
+            .setTitle("Before choosing an alternative")
+            .setMessage(
+                "These entries are reviewed suggestions, not privacy or security certifications. Read each app's trade-offs and evidence, check the exact publisher and destination, and make sure important data and account recovery are backed up before switching. PrivaCage opens a source link only; the source and Android control downloads, signatures, and installation. Installed status may be unknown when Android does not expose a package."
+            )
+            .setNegativeButton("Not now", null)
+            .setPositiveButton("Continue") { _, _ ->
+                if (!preferences.edit().putInt(KEY_ONBOARDING_VERSION, ONBOARDING_VERSION).commit()) {
+                    statusView.text = "The onboarding acknowledgement could not be saved; this guidance will be shown again next time."
+                }
+            }
+            .show()
+    }
+
+    private fun restoreSourceReviewLedger(): AppAlternativeReviewLedger {
+        val saved = preferences.getString(KEY_SOURCE_REVIEWS, null) ?: return AppAlternativeReviewLedger.empty()
+        return try {
+            AppAlternativeReviewLedger.parse(saved)
+        } catch (exception: Exception) {
+            stateWarning = listOfNotNull(
+                stateWarning,
+                "Saved source-review state was invalid; every selected source must be reviewed again."
+            ).joinToString("\\n")
+            AppAlternativeReviewLedger.empty()
+        }
+    }
+
+    private fun persistSourceReviewLedger(): Boolean =
+        preferences.edit().putString(KEY_SOURCE_REVIEWS, sourceReviewLedger.toJson()).commit()
 
     private fun openTrustedUrl(url: String, statusMessage: String) {
         try {
@@ -342,9 +490,11 @@ class AppAlternativesActivity : Activity() {
             it.id !in completedIds && installationStatus(it) == InstallationStatus.UNKNOWN
         }
         val queued = selected.size
+        val reviewed = selected.count { sourceReviewLedger.isReviewed(it, selectedSource(it)) }
         statusView.text = "Selected: " + queued +
             "  /  installed or manually completed: " + completed +
             "  /  status unknown: " + unknown +
+            "  /  selected sources reviewed: " + reviewed +
             "\nReturning from a store refreshes package visibility. Unknown never means uninstalled; manual completion is a reminder only. PrivaCage does not download arbitrary APKs or bypass Android install confirmation."
     }
 
@@ -438,6 +588,9 @@ class AppAlternativesActivity : Activity() {
         private const val KEY_SELECTED = "selected_alternative_ids"
         private const val KEY_COMPLETED = "completed_alternative_ids"
         private const val KEY_SOURCES = "alternative_source_selections"
+        private const val KEY_SOURCE_REVIEWS = "alternative_source_reviews_v1"
+        private const val KEY_ONBOARDING_VERSION = "alternative_directory_onboarding_version"
+        private const val ONBOARDING_VERSION = 1
         private val ID_PATTERN = Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$")
     }
 }

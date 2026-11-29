@@ -39,6 +39,14 @@ The Android application and its Kotlin/JVM DNS engine, audit models, cryptograph
 
 The queue stores launcher-visible package IDs, install/open trigger times and user-supplied HTTPS policy links in its own Android Keystore-encrypted file. New launcher-visible apps are detected on the next PrivaCage foreground/resume. A scan fails closed and preserves the existing queue if Android omits PrivaCage's own launcher entry or returns no other launcher-visible packages; an empty result is never treated as evidence that every app was uninstalled. App-open detection requires the user to grant Android's special Usage Access setting. PrivaCage displays a prompt when the user returns to PrivaCage; it does not overlay other apps. Non-launcher apps and packages hidden by Android package visibility may be missed. The user opens supplied policy URLs in the system browser and records review status; PrivaCage does not fetch, crawl, store or upload policy text.
 
+## Privacy-focused app alternatives
+
+The Android directory reads the canonical `shared/app-alternatives/catalog.json`, validates exact schema fields and HTTPS destinations against the reviewed-host allowlist, and keeps selections in a local sequential queue. First-use guidance explains that the entries are suggestions rather than certifications and that Android and the selected source control downloads, signatures, and installation.
+
+Before the queue opens a source, the user sees the exact destination URL/host, the alternative's trade-offs, and its evidence URL, then explicitly acknowledges the review. The local review ledger stores only the alternative ID and a SHA-256 fingerprint over the current catalogue details and selected source. A changed description, trade-off, evidence link, source label, or source URL invalidates the acknowledgement. If the review ledger cannot be saved, the external source is not opened. A manually completed queue item remains a user reminder, not proof of installation.
+
+This feature does not download arbitrary APKs, bypass Android install confirmation, verify publisher identity, or guarantee that a recommended app is safe. Package visibility may also leave installation status unknown.
+
 ## Local encryption and strict no-telemetry
 
 
