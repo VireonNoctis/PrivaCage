@@ -15,7 +15,6 @@ import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.TextView
-import org.privacage.dns.DnsPolicyEngine
 import java.io.IOException
 
 /** Guided setup for the capabilities the stock Android DNS path actually supports. */
