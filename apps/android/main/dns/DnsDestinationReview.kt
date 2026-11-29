@@ -37,8 +37,8 @@ internal object DnsDestinationReview {
             .map { (hostname, timestamps) ->
                 DnsDestinationReviewItem(
                     hostname = hostname,
-                    firstObservedAt = timestamps.minOrNull() ?: Instant.EPOCH,
-                    lastObservedAt = timestamps.maxOrNull() ?: Instant.EPOCH,
+                    firstObservedAt = checkNotNull(timestamps.minOrNull()),
+                    lastObservedAt = checkNotNull(timestamps.maxOrNull()),
                     forwardedQueryCount = timestamps.size,
                     catalogueContext = DnsHistoryDomainClassifier.classify(hostname, catalog).summary()
                 )
