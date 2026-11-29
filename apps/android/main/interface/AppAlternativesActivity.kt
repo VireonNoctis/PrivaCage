@@ -361,9 +361,9 @@ class AppAlternativesActivity : Activity() {
     ) {
         val reviewed = sourceReviewLedger.isReviewed(alternative, source)
         view.text = if (reviewed) {
-            "SOURCE REVIEWED · \${source.label}"
+            "SOURCE REVIEWED · ${source.label}"
         } else {
-            "SOURCE REVIEW REQUIRED · \${source.label}"
+            "SOURCE REVIEW REQUIRED · ${source.label}"
         }
         view.setTextColor(if (reviewed) Color.rgb(175, 210, 190) else Color.LTGRAY)
     }
@@ -377,21 +377,32 @@ class AppAlternativesActivity : Activity() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(20), dp(8), dp(20), dp(8))
         }
+        val reviewScroll = ScrollView(this).apply {
+            isFillViewport = true
+            isVerticalScrollBarEnabled = true
+            addView(content)
+        }
         content.addView(TextView(this).apply {
-            text = "\${alternative.name} replaces \${alternative.replaces} (\${alternative.category})."
+            text = "${alternative.name} replaces ${alternative.replaces} (${alternative.category})."
             textSize = 14f
             setPadding(0, 0, 0, dp(10))
         }, matchWidth())
         content.addView(TextView(this).apply {
-            text = "Selected source: \${source.label}\\nDestination host: \${Uri.parse(source.url).host ?: "unavailable"}\\nURL: \${source.url}"
+            text = "Selected source: ${source.label}\nDestination host: ${Uri.parse(source.url).host ?: "unavailable"}\nURL: ${source.url}"
             textSize = 12f
             setTextIsSelectable(true)
             setPadding(0, 0, 0, dp(10))
         }, matchWidth())
         content.addView(TextView(this).apply {
-            text = "Trade-offs\\n\${alternative.tradeoffs}\\n\\nEvidence\\n\${alternative.evidenceUrl}"
+            text = "Trade-offs\n${alternative.tradeoffs}\n\nEvidence\n${alternative.evidenceUrl}"
             textSize = 12f
             setPadding(0, 0, 0, dp(12))
+        }, matchWidth())
+        content.addView(Button(this).apply {
+            text = "Open evidence page"
+            setOnClickListener {
+                openTrustedUrl(alternative.evidenceUrl, "Evidence page opened; return to finish the source review.")
+            }
         }, matchWidth())
         val acknowledgement = CheckBox(this).apply {
             text = "I reviewed this alternative and the exact source destination."
@@ -401,7 +412,7 @@ class AppAlternativesActivity : Activity() {
 
         val dialog = AlertDialog.Builder(this)
             .setTitle("Review source before leaving PrivaCage")
-            .setView(content)
+            .setView(reviewScroll)
             .setNegativeButton("Cancel", null)
             .setPositiveButton(if (openAfterReview) "Review and open source" else "Mark source reviewed", null)
             .create()
@@ -422,7 +433,7 @@ class AppAlternativesActivity : Activity() {
                 dialog.dismiss()
                 renderAlternatives()
                 updateQueueStatus()
-                statusView.text = "Reviewed \${source.label} for \${alternative.name}. Source links do not verify downloads or installation."
+                statusView.text = "Reviewed ${source.label} for ${alternative.name}. Source links do not verify downloads or installation."
                 if (openAfterReview) {
                     openTrustedUrl(
                         source.url,
@@ -436,7 +447,12 @@ class AppAlternativesActivity : Activity() {
     }
 
     private fun showDirectoryOnboardingIfNeeded() {
-        if (preferences.getInt(KEY_ONBOARDING_VERSION, 0) >= ONBOARDING_VERSION) return
+        val seenVersion = try {
+            preferences.getInt(KEY_ONBOARDING_VERSION, 0)
+        } catch (_: ClassCastException) {
+            0
+        }
+        if (seenVersion >= ONBOARDING_VERSION) return
         AlertDialog.Builder(this)
             .setTitle("Before choosing an alternative")
             .setMessage(
@@ -459,7 +475,7 @@ class AppAlternativesActivity : Activity() {
             stateWarning = listOfNotNull(
                 stateWarning,
                 "Saved source-review state was invalid; every selected source must be reviewed again."
-            ).joinToString("\\n")
+            ).joinToString("\n")
             AppAlternativeReviewLedger.empty()
         }
     }
