@@ -735,6 +735,55 @@ class MainActivity : Activity() {
             setPadding(0, 0, 0, dp(6))
         }, matchWidth())
 
+        root.addView(TextView(this).apply {
+            text = "Review groups only valid hostnames from forwarded DNS queries in retained history. First-seen means first recorded here, not a threat verdict. It cannot confirm a connection, data transfer, or initiating app."
+            textSize = 12f
+            setPadding(0, 0, 0, dp(6))
+        }, matchWidth())
+        val dnsDestinationReviewText = TextView(this).apply {
+            text = "No destination review has been run."
+            textSize = 12f
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        root.addView(dnsDestinationReviewText, matchWidth())
+        val dnsDestinationReviewButton = Button(this).apply {
+            text = "Review forwarded DNS destinations"
+        }
+        dnsDestinationReviewButton.setOnClickListener {
+            if (!prefs.getBoolean(LocalDnsEventHistory.KEY_ENABLED, false)) {
+                dnsDestinationReviewText.text =
+                    "Local DNS history is disabled. Enable it before recording new events; saved history is not displayed while recording is off."
+                return@setOnClickListener
+            }
+            dnsDestinationReviewButton.isEnabled = false
+            dnsDestinationReviewText.text = "Reading and validating encrypted DNS history..."
+            val catalog = if (trackerCatalogLoadComplete && trackerCatalogLoadFailure == null) {
+                apkTrackerCatalog.toList()
+            } else {
+                null
+            }
+            Thread({
+                val report = try {
+                    val events = LocalDnsEventHistory.readObservedEvents(this@MainActivity)
+                        ?: throw IOException("Saved DNS history could not be authenticated or parsed.")
+                    val items = DnsDestinationReview.summarize(events, catalog)
+                    DnsDestinationReview.render(
+                        items,
+                        LocalDnsEventHistory.retentionDays(this@MainActivity)
+                    )
+                } catch (_: Exception) {
+                    "Could not read the encrypted DNS history. Existing saved data was preserved; review or clear it only if you intend to discard it."
+                }
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        dnsDestinationReviewText.text = report
+                        dnsDestinationReviewButton.isEnabled = true
+                    }
+                }
+            }, "PrivaCage-DNS-destination-review").start()
+        }
+        root.addView(dnsDestinationReviewButton, matchWidth())
+
         val dnsRetentionButton = Button(this).apply {
             text = "Change DNS history retention (${LocalDnsEventHistory.retentionLabel(LocalDnsEventHistory.retentionDays(this@MainActivity))})"
         }
