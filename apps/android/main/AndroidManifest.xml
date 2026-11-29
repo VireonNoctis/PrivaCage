@@ -50,6 +50,7 @@
     <application android:allowBackup="false" android:label="PrivaCage Experimental" android:supportsRtl="true"
         android:theme="@style/PrivaCageTheme">
         <profileable android:shell="true" tools:targetApi="29" />
+        <activity android:name=".DnsSetupWizardActivity" android:exported="false" />
         <activity android:name=".AppAlternativesActivity" android:exported="false" />
         <activity android:name=".AppPolicyReviewActivity" android:exported="false" />
         <activity android:name=".MonitoringAccessReviewActivity" android:exported="false" />

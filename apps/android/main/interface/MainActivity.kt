@@ -414,6 +414,15 @@ class MainActivity : Activity() {
         }, matchWidth())
         root.addView(TextView(this).apply { text = "DNS PRIVACY"; textSize = 16f; setPadding(0, dp(18), 0, dp(4)) })
         root.addView(Button(this).apply {
+            text = "Guided DNS setup"
+            setOnClickListener {
+                startActivityForResult(
+                    Intent(this@MainActivity, DnsSetupWizardActivity::class.java),
+                    REQUEST_DNS_SETUP_WIZARD
+                )
+            }
+        }, matchWidth())
+        root.addView(Button(this).apply {
             text = "Inspect / scrub image metadata (JPEG, PNG, WebP)"
             setOnClickListener { chooseMetadataFile() }
         }, matchWidth())
@@ -1440,6 +1449,25 @@ class MainActivity : Activity() {
             REQUEST_VPN_PERMISSION -> {
                 if (resultCode == RESULT_OK) startVpnService()
                 else statusText.text = "VPN permission was not granted; filtering did not start."
+            }
+            REQUEST_DNS_SETUP_WIZARD -> {
+                if (resultCode == RESULT_OK) {
+                    try {
+                        val configuration = LocalDnsConfigurationStore.read(this)
+                            ?: throw IOException("The saved DNS configuration is unavailable.")
+                        resolverInput.setText(configuration.resolverIpv4)
+                        domainsInput.setText(configuration.blockedDomains.sorted().joinToString("\n"))
+                        dnsOverTlsInput.isChecked = configuration.dnsOverTlsEnabled
+                        resolverHostnameInput.setText(configuration.dnsOverTlsHostname)
+                        statusText.text = "Guided DNS setup saved " +
+                            configuration.blockedDomains.size +
+                            " encrypted hostname rule(s). DNS filtering was not started."
+                    } catch (exception: Exception) {
+                        statusText.text = "Guided DNS setup returned, but the saved configuration could not be read: " +
+                            (exception.message ?: exception.javaClass.simpleName) +
+                            ". Existing data was preserved."
+                    }
+                }
             }
             REQUEST_EXPORT_FILE -> writeEncryptedBackup(resultCode, data?.data)
             REQUEST_AUDIT_EXPORT -> writeLocalAuditExport(resultCode, data?.data)
@@ -4177,6 +4205,7 @@ class MainActivity : Activity() {
 
     companion object {
         private const val REQUEST_VPN_PERMISSION = 4107
+        private const val REQUEST_DNS_SETUP_WIZARD = 4124
         private const val REQUEST_EXPORT_FILE = 4108
         private const val REQUEST_IMPORT_FILE = 4109
         private const val REQUEST_APK_AUDIT = 4110
