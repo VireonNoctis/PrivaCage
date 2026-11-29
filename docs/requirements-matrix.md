@@ -28,7 +28,7 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 | P07 | Static APK privacy label and comparison | User-selected bounded APK → manifest/DEX parser → signature verifier → tracker catalogue → structured report/diff | Partial | Static inspection/diff exists. More hostile-input coverage and explanation remain; no execution or runtime destination claim. |
 | P08 | Local legal-rights drafts and DROP checklist | Jurisdiction/request applicability → official-source template → user-reviewed draft → local metadata tracker → user-recorded receipt/outcome | Partial | UK GDPR/California CCPA drafts and user-guided DROP checklist exist. No automatic sending or company-side deletion verification. Qualified legal review remains a release gate. |
 | P09 | Additional jurisdictions and data-broker opt-out | Official jurisdiction source → eligibility/exemption rules → source-backed checklist → consented submission or human handoff → local reminders | Planned | No additional jurisdiction may be added without current official sources and qualified legal review. Do not store identity documents by default. |
-| P10 | Local anomaly alerts | Typed observed evidence → per-app/source baseline → bounded rolling window → explainable deviation → user review | Partial (DNS destination review only; exact-head verification pending) | Android groups valid hostnames from forwarded DNS queries in the opt-in encrypted retained history and reports first/last recorded time, query count, and tracker-catalog context. It does not create a persistent baseline, attribute events to apps, infer connections/data transfer, or generate general behavior alerts. |
+| P10 | Local anomaly alerts | Typed observed evidence → per-app/source baseline → bounded rolling window → explainable deviation → user review | Partial (DNS destination review only; Android tests/build passed on code head `c188ee4`) | Android groups valid hostnames from forwarded DNS queries in the opt-in encrypted retained history and reports first/last recorded time, query count, and tracker-catalog context. It does not create a persistent baseline, attribute events to apps, infer connections/data transfer, or generate general behavior alerts. |
 | P11 | User-saved device privacy timeline | Android public/best-effort settings adapter → typed snapshot → Keystore AES-GCM store → bounded comparison → redacted JSON export | Implemented verification pending | Opt-in only, max 30 records/256 KiB, export redacts Private DNS hostnames and omits record IDs. Physical-device/OEM and Keystore lifecycle validation remain. |
 | P12 | Cellular downgrade warning and device-security onboarding | Foreground Android telephony observer → bounded classification → separate user-reported checklist → encrypted store → settings handoff | Implemented verification pending | Default-subscription packet-data signal only; not cipher/false-base-station detection or 2G enforcement. Physical device/OEM/carrier validation remains. |
 | P13 | Monitoring-access and coercive-monitoring review | User-triggered OS-exposed settings → provenance-labelled read-only result → safe explanation and recovery guidance | Partial | First stock Android slice is on main via PR #25; it is not a stalkerware diagnosis. Broader coverage and safety review remain. |
@@ -57,7 +57,7 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 | I08 | Metadata JNI | Android UI → JNI adapter → Rust bounded format parser → structured result → output verifier | Implemented verification pending | Rust core CI passes; device ABI/JNI and document-provider behavior remain. |
 | I09 | Windows policy backup | Go CLI → restricted backup → allowlisted registry/firewall changes → readback → restore | Implemented verification pending | CI validates supported paths; actual Windows edition and management-policy interactions remain. |
 | I10 | Android source-review ledger | Catalogue entry + selected source → domain-separated SHA-256 fingerprint → bounded local JSON ledger → review gate before external handoff | Implemented verification pending | New JVM tests cover exact-source/content binding, persistence shape, stale entries and invalid ledger data; exact-head Android build/CI and physical-device interaction remain. |
-| I11 | Android DNS destination review | Encrypted `LocalDnsEventHistory` → validated typed observations → IDN/hostname normalization → bounded grouping → tracker-domain classifier → user-triggered Android view | Partial; exact-head verification pending | Only forwarded DNS queries in the current retained 100-event window are grouped. The view omits socket-owner attribution and explicitly does not prove a connection, data transfer, or initiating app. It has no persistent per-app baseline. |
+| I11 | Android DNS destination review | Encrypted `LocalDnsEventHistory` → validated typed observations → IDN/hostname normalization → bounded grouping → tracker-domain classifier → user-triggered Android view | Partial; JVM tests and APK build passed on code head `c188ee4` | Only forwarded DNS queries in the current retained 100-event window are grouped. The view omits socket-owner attribution and explicitly does not prove a connection, data transfer, or initiating app. It has no persistent per-app baseline. |
 
 ## Cross-cutting privacy and security safeguards
 
@@ -90,8 +90,8 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 
 | ID | Verification target | Required evidence | Status at baseline |
 |---|---|---|---|
-| T01 | Android JVM behavior suite | \`apps/android/test/**\` on exact PR head | CI passed 29 Nov baseline; new source-review tests are part of next head. |
-| T02 | Android APK build and packaging | Exact-head Android app/DNS workflow, manifest and APK build | Passed on baseline head; physical-device validation remains. |
+| T01 | Android JVM behavior suite | `apps/android/test/**` on exact PR head | `:testDebugUnitTest` passed on code head `c188ee4` in Android DNS core, privacy suite, and Android app/DNS workflows; includes DNS destination-review regression tests. |
+| T02 | Android APK build and packaging | Exact-head Android app/DNS workflow, manifest and APK build | Debug APK build and unit tests passed on code head `c188ee4`; physical-device/OEM validation remains. |
 | T03 | Rust crypto and sync | Unit/contract vectors, malformed inputs, crypto workflow | Rust PCAGE crypto workflow passed; relay deployment/interoperability remains. |
 | T04 | Shared Go tooling | Go tests, CLI verifier and catalogue checks | Related workflows passed; verify all tools and cross-language vectors after changes. |
 | T05 | Tracker catalogue | Schema, provenance URLs, date/status constraints, Android compatibility | Exact-head tracker validation passed. |
@@ -104,6 +104,15 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 | T12 | Legal publication | Qualified review of templates, jurisdiction applicability, controller details, privacy policy and terms | Blocked externally; documents remain drafts. |
 | T13 | Production web deployment | HTTPS, same-origin reverse proxy, trusted-proxy configuration, 404, headers, logs and rollback | Implemented verification pending; CI is not deployment evidence. |
 | T14 | Release security gate | Telemetry/dependency inventory, secret scan, bounds, redaction, provenance, accessibility, rollback, claim/code parity | Partial; no single release gate yet proves all controls. |
+
+## Current code-bearing CI snapshot — 29 November 2026
+
+- **Code-bearing head:** `c188ee40b80e768dc8302743b67dffb0fe7312c2` on PR #26.
+- **8 of 9 PR workflows passed** at the time of this snapshot: Repository health, portable audit checkpoint verifier, tracker intelligence, Rust PCAGE crypto core, Web Console Validation, Android privacy suite, Android DNS policy core, and Android app/DNS core.
+- **Windows privacy baseline auditor:** still in progress (the upstream Win11Debloat Pester suite was running); no final result is claimed here.
+- Android `:testDebugUnitTest` passed in the DNS-core, privacy-suite, and app/DNS workflows. The debug APK built, and the app workflow's Go privacy/catalogue validation steps passed.
+- The performance workflow completed, but its emulator benchmark step was skipped because the hosted runner did not expose readable/writable `/dev/kvm`; no performance measurements were collected.
+- This is CI evidence only. Physical Android/OEM/Keystore/VPN/SAF validation, Windows edition/MDM rollback validation, and other external gates remain separate.
 
 ## Baseline exact-head CI evidence
 
