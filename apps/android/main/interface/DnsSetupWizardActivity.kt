@@ -336,7 +336,7 @@ class DnsSetupWizardActivity : Activity() {
 
     private fun buildConfiguration(): LocalDnsConfiguration {
         val plan = selectedPlan()
-        val domains = plan.blockedDomains + manualRules()
+        val domains = DnsSetupPlanner.normalizeRules(plan.blockedDomains + manualRules())
         val configuration = LocalDnsConfiguration(
             resolverIpv4 = resolverInput.text.toString().trim(),
             blockedDomains = domains,
@@ -357,10 +357,16 @@ class DnsSetupWizardActivity : Activity() {
             return
         }
         val manual = manualRules()
-        val domains = plan.blockedDomains + manual
+        val domains = try {
+            DnsSetupPlanner.normalizeRules(plan.blockedDomains + manual)
+        } catch (exception: Exception) {
+            previewText.text = "A manual hostname is invalid: ${exception.message ?: exception.javaClass.simpleName}"
+            saveButton.isEnabled = false
+            return
+        }
+        val manualOnly = DnsSetupPlanner.normalizeRules(manual) - plan.blockedDomains
         val validationError = try {
             if (domains.isEmpty()) throw IllegalArgumentException("Select at least one rule or enter a manual hostname.")
-            DnsPolicyEngine(domains)
             LocalDnsConfigurationStore.encode(
                 LocalDnsConfiguration(
                     resolverIpv4 = resolverInput.text.toString().trim(),
@@ -378,7 +384,7 @@ class DnsSetupWizardActivity : Activity() {
         previewText.text = buildString {
             appendLine("PROFILE: ${mode.name}")
             appendLine("TRACKER INDICATORS: ${plan.rules.size}")
-            appendLine("MANUAL HOSTNAMES: ${manual.size}")
+            appendLine("MANUAL HOSTNAMES: ${manualOnly.size}")
             appendLine("TOTAL UNIQUE RULES: ${domains.size}")
             appendLine("UPSTREAM RESOLVER: ${resolverInput.text.toString().trim().ifBlank { "not configured" }}")
             appendLine("TLS CERTIFICATE HOSTNAME: " + resolverHostnameInput.text.toString().trim().ifBlank { "not configured" })

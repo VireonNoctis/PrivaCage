@@ -42,6 +42,20 @@ internal object DnsSetupPlanner {
         }.sortedBy { it.domain }
     }
 
+    /**
+     * Returns the exact canonical set that DnsPolicyEngine will enforce.
+     * Each input is normalized by the engine itself; equivalent case/trailing-dot
+     * variants collapse to one stored hostname.
+     */
+    fun normalizeRules(rules: Set<String>): Set<String> {
+        if (rules.isEmpty()) return emptySet()
+        val engine = DnsPolicyEngine(rules)
+        return rules.mapTo(linkedSetOf()) { raw ->
+            engine.matchingRuleForDomain(raw)
+                ?: throw IllegalArgumentException("DNS rule could not be normalized.")
+        }
+    }
+
     fun recommended(catalog: List<TrackerSignature>): DnsSetupPlan {
         val selected = eligibleDomainRules(catalog).filter { rule ->
             rule.indicators.any { it.confidence == "high" }

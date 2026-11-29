@@ -114,6 +114,23 @@ class DnsSetupPlannerTest {
     }
 
     @Test
+    fun manualRulesAreNormalizedAndDeduplicatedUsingTheLivePolicyEngine() {
+        assertEquals(
+            setOf("example.com", "sub.example.com"),
+            DnsSetupPlanner.normalizeRules(
+                setOf("Example.COM.", "example.com", "Sub.Example.com")
+            )
+        )
+    }
+
+    @Test
+    fun manualRuleNormalizationRejectsMalformedHostnames() {
+        assertThrows(IllegalArgumentException::class.java) {
+            DnsSetupPlanner.normalizeRules(setOf("bad_domain.example"))
+        }
+    }
+
+    @Test
     fun malformedSelectedCatalogDomainFailsPolicyValidation() {
         val catalog = listOf(indicator("invalid", domains = listOf("bad_domain.example")))
 
