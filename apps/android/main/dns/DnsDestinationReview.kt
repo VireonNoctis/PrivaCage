@@ -40,7 +40,11 @@ internal object DnsDestinationReview {
                     firstObservedAt = checkNotNull(timestamps.minOrNull()),
                     lastObservedAt = checkNotNull(timestamps.maxOrNull()),
                     forwardedQueryCount = timestamps.size,
-                    catalogueContext = if (catalog == null) {\n                        "Tracker catalogue context unavailable; no indicator match is inferred."\n                    } else {\n                        DnsHistoryDomainClassifier.classify(hostname, catalog).summary()\n                    }
+                    catalogueContext = if (catalog == null) {
+                        "Tracker catalogue context unavailable; no indicator match is inferred."
+                    } else {
+                        DnsHistoryDomainClassifier.classify(hostname, catalog).summary()
+                    }
                 )
             }
             .sortedWith(
