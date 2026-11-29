@@ -196,7 +196,7 @@ class DnsSetupWizardActivity : Activity() {
                 if (isFinishing || isDestroyed) return@runOnUiThread
                 if (resultFailure != null || resultCatalog == null) {
                     statusText.text =
-                        "Guided setup is unavailable: \${resultFailure ?: "The tracker catalogue is unavailable."} " +
+                        "Guided setup is unavailable: ${resultFailure ?: "The tracker catalogue is unavailable."} " +
                             "Existing encrypted settings were not changed. Use the main DNS editor only if you can independently review the rules."
                     previewText.text = "No preview or save is available because the required local inputs could not be validated."
                     setInputsEnabled(false)
@@ -254,7 +254,7 @@ class DnsSetupWizardActivity : Activity() {
                 renderRules()
                 updatePreview()
                 statusText.text =
-                    "Loaded \${resultCatalog.size} catalogue records and the current encrypted DNS configuration. " +
+                    "Loaded ${resultCatalog.size} catalogue records and the current encrypted DNS configuration. " +
                         "No settings have been changed."
             }
         }, "PrivaCage-DNS-setup-load").start()
@@ -314,7 +314,7 @@ class DnsSetupWizardActivity : Activity() {
         val evidence = rule.indicators.flatMap { it.evidence }.distinctBy { it.url }
             .joinToString("\n") { it.url }
         ruleContainer.addView(body(
-            "Category: \${rule.categories.joinToString(", ")}\n" +
+            "Category: ${rule.categories.joinToString(", ")}\n" +
                 "Indicator: $names\nConfidence: $confidence\nEvidence:\n$evidence"
         ), matchWidth())
     }
@@ -351,7 +351,7 @@ class DnsSetupWizardActivity : Activity() {
         val plan = try {
             selectedPlan()
         } catch (exception: Exception) {
-            previewText.text = "The selected tracker rules are invalid: \${exception.message ?: exception.javaClass.simpleName}"
+            previewText.text = "The selected tracker rules are invalid: ${exception.message ?: exception.javaClass.simpleName}"
             saveButton.isEnabled = false
             return
         }
@@ -375,11 +375,12 @@ class DnsSetupWizardActivity : Activity() {
 
         val activeSession = isCurrentVpnSessionActive()
         previewText.text = buildString {
-            appendLine("PROFILE: \${mode.name}")
-            appendLine("TRACKER INDICATORS: \${plan.rules.size}")
-            appendLine("MANUAL HOSTNAMES: \${manual.size}")
-            appendLine("TOTAL UNIQUE RULES: \${domains.size}")
-            appendLine("UPSTREAM RESOLVER: \${resolverInput.text.toString().trim().ifBlank { "not configured" }}")
+            appendLine("PROFILE: ${mode.name}")
+            appendLine("TRACKER INDICATORS: ${plan.rules.size}")
+            appendLine("MANUAL HOSTNAMES: ${manual.size}")
+            appendLine("TOTAL UNIQUE RULES: ${domains.size}")
+            appendLine("UPSTREAM RESOLVER: ${resolverInput.text.toString().trim().ifBlank { "not configured" }}")
+            appendLine("TLS CERTIFICATE HOSTNAME: " + resolverHostnameInput.text.toString().trim().ifBlank { "not configured" })
             appendLine(
                 "UPSTREAM TRANSPORT: " +
                     if (dnsOverTlsInput.isChecked) "DNS-over-TLS (certificate hostname required)"
@@ -419,14 +420,14 @@ class DnsSetupWizardActivity : Activity() {
         val configuration = try {
             buildConfiguration()
         } catch (exception: Exception) {
-            statusText.text = "The setup is not valid and was not saved: \${exception.message ?: exception.javaClass.simpleName}"
+            statusText.text = "The setup is not valid and was not saved: ${exception.message ?: exception.javaClass.simpleName}"
             updatePreview()
             return
         }
         AlertDialog.Builder(this)
             .setTitle("Save this DNS setup?")
             .setMessage(
-                "Save \${configuration.blockedDomains.size} hostname rule(s) and the selected upstream resolver " +
+                "Save ${configuration.blockedDomains.size} hostname rule(s) and the selected upstream resolver " +
                     "to the encrypted local configuration? The VPN will not be started and no Android permission " +
                     "or device setting will be changed. Review the complete rule list on this screen before continuing."
             )
@@ -454,7 +455,7 @@ class DnsSetupWizardActivity : Activity() {
                     statusText.text =
                         "The encrypted DNS configuration was not saved: " +
                             (saveFailure.message ?: saveFailure.javaClass.simpleName) +
-                            ". Existing stored data was preserved."
+                            ". Reopen the DNS editor and verify the stored configuration before relying on it."
                     updatePreview()
                 } else {
                     statusText.text = "Encrypted DNS setup saved. Filtering has not been started."
