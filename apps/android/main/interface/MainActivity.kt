@@ -771,8 +771,10 @@ class MainActivity : Activity() {
                         items,
                         LocalDnsEventHistory.retentionDays(this@MainActivity)
                     )
-                } catch (_: Exception) {
-                    "Could not read the encrypted DNS history. Existing saved data was preserved; review or clear it only if you intend to discard it."
+                } catch (exception: IOException) {
+                    "Saved DNS history could not be authenticated or parsed. Existing data was preserved; review or clear it only if you intend to discard it."
+                } catch (exception: Exception) {
+                    "Destination review failed (${exception.javaClass.simpleName}). Stored history was not cleared or replaced; try again after checking the local history."
                 }
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
