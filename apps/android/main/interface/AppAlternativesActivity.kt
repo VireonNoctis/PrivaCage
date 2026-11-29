@@ -291,7 +291,12 @@ class AppAlternativesActivity : Activity() {
             card.addView(Button(this).apply {
                 text = "Review selected source"
                 setOnClickListener {
-                    showSourceReviewDialog(alternative, selectedSource(alternative), openAfterReview = false)
+                    val source = alternative.sources.getOrNull(sourceSpinner.selectedItemPosition)
+                        ?: selectedSource(alternative)
+                    sourceSelections[alternative.id] = source.id
+                    saveSelectionState()
+                    renderSourceReviewStatus(sourceReviewStatus, alternative, source)
+                    showSourceReviewDialog(alternative, source, openAfterReview = false)
                 }
             }, matchWidth())
 
