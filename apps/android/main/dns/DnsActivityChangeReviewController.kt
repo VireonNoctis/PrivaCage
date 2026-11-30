@@ -190,7 +190,7 @@ internal class DnsActivityChangeReviewController(
             DnsActivityChangeReviewState.Failed(DnsActivityChangeReviewPresenter.HISTORY_READ_FAILED_MESSAGE)
         } catch (_: InterruptedException) {
             Thread.currentThread().interrupt()
-            return
+            DnsActivityChangeReviewState.Failed(DnsActivityChangeReviewPresenter.REVIEW_FAILED_MESSAGE)
         } catch (_: Exception) {
             DnsActivityChangeReviewState.Failed(DnsActivityChangeReviewPresenter.REVIEW_FAILED_MESSAGE)
         }
