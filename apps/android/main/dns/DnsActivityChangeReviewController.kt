@@ -153,7 +153,9 @@ internal class DnsActivityChangeReviewController(
             return DnsActivityChangeReviewStartResult.HISTORY_DISABLED
         }
 
-        publish(requestId, DnsActivityChangeReviewState.Loading)
+        if (!publish(requestId, DnsActivityChangeReviewState.Loading)) {
+            return DnsActivityChangeReviewStartResult.REJECTED
+        }
         val submitted = try {
             worker.submit {
                 runReport(requestId, reportProvider)
@@ -223,20 +225,35 @@ internal class DnsActivityChangeReviewController(
     private fun publish(
         requestId: Long,
         state: DnsActivityChangeReviewState
-    ) {
-        callbackExecutor.execute {
-            val deliver = synchronized(lock) {
-                if (closed || generation != requestId) {
-                    false
-                } else {
-                    if (state != DnsActivityChangeReviewState.Loading) {
-                        activeRequest = false
-                        task = null
+    ): Boolean {
+        return try {
+            callbackExecutor.execute {
+                val deliver = synchronized(lock) {
+                    if (closed || generation != requestId) {
+                        false
+                    } else {
+                        if (state != DnsActivityChangeReviewState.Loading) {
+                            activeRequest = false
+                            task = null
+                        }
+                        true
                     }
-                    true
+                }
+                if (deliver) onState(state)
+            }
+            true
+        } catch (_: RejectedExecutionException) {
+            val cancelledTask = synchronized(lock) {
+                if (closed || generation != requestId) {
+                    null
+                } else {
+                    generation += 1
+                    activeRequest = false
+                    task.also { task = null }
                 }
             }
-            if (deliver) onState(state)
+            cancelledTask?.cancel(true)
+            false
         }
     }
 }
