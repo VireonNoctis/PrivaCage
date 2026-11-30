@@ -48,6 +48,7 @@ import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
 import java.security.MessageDigest
+import java.util.concurrent.Executor
 
 internal object DnsVpnDisclosure {
     const val COVERAGE =
@@ -82,6 +83,7 @@ class MainActivity : Activity() {
     private lateinit var cellularSecurityText: TextView
     @Suppress("NewApi")
     private var cellularSecurityMonitor: CellularSecurityMonitor? = null
+    private var dnsActivityChangeReviewController: DnsActivityChangeReviewController? = null
     private var apkTrackerCatalog: List<TrackerSignature> = emptyList()
     @Volatile private var trackerCatalogLoadComplete = false
     @Volatile private var trackerCatalogLoadFailure: String? = null
@@ -801,7 +803,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(12), 0, dp(4))
         }, matchWidth())
         val dnsActivityChangeText = TextView(this).apply {
-            text = "No DNS activity-change review has been run."
+            text = DnsActivityChangeReviewPresenter.present(DnsActivityChangeReviewState.Idle).message
             textSize = 12f
             setPadding(0, dp(6), 0, dp(6))
         }
@@ -810,42 +812,41 @@ class MainActivity : Activity() {
             text = "Review recent DNS activity changes"
         }
         dnsActivityChangeButton.setOnClickListener {
-            if (!prefs.getBoolean(LocalDnsEventHistory.KEY_ENABLED, false)) {
-                dnsActivityChangeText.text =
-                    "Local DNS history is disabled. Enable recording before reviewing new activity; saved history is not displayed while recording is off."
-                return@setOnClickListener
-            }
-            dnsActivityChangeButton.isEnabled = false
-            dnsActivityChangeText.text = "Validating retained DNS history and comparing the two six-hour windows..."
+            val controller = dnsActivityChangeReviewController ?: DnsActivityChangeReviewController.create(
+                historyEnabled = {
+                    prefs.getBoolean(LocalDnsEventHistory.KEY_ENABLED, false)
+                },
+                callbackExecutor = Executor { command -> runOnUiThread(command) },
+                onState = { state ->
+                    if (!isFinishing && !isDestroyed) {
+                        val presentation = DnsActivityChangeReviewPresenter.present(state)
+                        dnsActivityChangeText.text = presentation.message
+                        dnsActivityChangeButton.isEnabled = presentation.actionEnabled
+                    }
+                }
+            ).also { dnsActivityChangeReviewController = it }
+
             val catalog = if (trackerCatalogLoadComplete && trackerCatalogLoadFailure == null) {
                 apkTrackerCatalog.toList()
             } else {
                 null
             }
-            Thread({
-                val report = try {
-                    val events = LocalDnsEventHistory.readObservedEvents(this@MainActivity)
-                        ?: throw IOException("Saved DNS history could not be authenticated or parsed.")
-                    DnsActivityChangeReview.render(
-                        DnsActivityChangeReview.analyze(
-                            events = events,
-                            now = java.time.Instant.now(),
-                            retentionDays = LocalDnsEventHistory.retentionDays(this@MainActivity),
-                            catalog = catalog
-                        )
+            val result = controller.review {
+                val events = LocalDnsEventHistory.readObservedEvents(this@MainActivity)
+                    ?: throw IOException("Saved DNS history could not be authenticated or parsed.")
+                DnsActivityChangeReview.render(
+                    DnsActivityChangeReview.analyze(
+                        events = events,
+                        now = java.time.Instant.now(),
+                        retentionDays = LocalDnsEventHistory.retentionDays(this@MainActivity),
+                        catalog = catalog
                     )
-                } catch (_: IOException) {
-                    "Saved DNS history could not be authenticated or parsed. Existing data was preserved; inspect or clear it only if you intend to discard it."
-                } catch (_: Exception) {
-                    "The activity-change review could not be completed. Existing history was not changed; refresh the history and try again."
-                }
-                runOnUiThread {
-                    if (!isFinishing && !isDestroyed) {
-                        dnsActivityChangeText.text = report
-                        dnsActivityChangeButton.isEnabled = true
-                    }
-                }
-            }, "PrivaCage-DNS-activity-change-review").start()
+                )
+            }
+            DnsActivityChangeReviewPresenter.presentStartResult(result)?.let { presentation ->
+                dnsActivityChangeText.text = presentation.message
+                dnsActivityChangeButton.isEnabled = presentation.actionEnabled
+            }
         }
         root.addView(dnsActivityChangeButton, matchWidth())
 
@@ -1448,6 +1449,7 @@ class MainActivity : Activity() {
     }
 
     override fun onStop() {
+        dnsActivityChangeReviewController?.cancel()
         if (vpnStateReceiverRegistered) {
             unregisterReceiver(vpnStateReceiver)
             vpnStateReceiverRegistered = false
@@ -1541,6 +1543,8 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        dnsActivityChangeReviewController?.close()
+        dnsActivityChangeReviewController = null
         stopCellularSecurityMonitor()
         pendingEncryptedBackup?.fill(0)
         pendingEncryptedBackup = null
