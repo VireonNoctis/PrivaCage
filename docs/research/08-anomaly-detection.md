@@ -95,9 +95,9 @@ Minimum acceptance tests:
 - Clearing a baseline actually deletes the stored summary and prevents old state from recreating alerts.
 - The user can inspect the specific observed event behind an alert.
 
-## Implementation status — 29 November 2026
+## Implementation status — 30 November 2026
 
-The open PR #26 contains a first, deliberately narrow Android destination-review slice. It reads the existing opt-in encrypted DNS history, considers only valid hostnames from forwarded DNS queries, groups them within the retained 100-event/1–30-day window, and displays first/last recorded timestamps, query counts, and bundled tracker-catalog context.
+PR #26 now contains two narrow Android DNS-history reviews. The destination summary groups valid hostnames from forwarded queries and shows first/last retained timestamps, query counts, and bundled tracker-catalog context. The activity-change review compares adjacent six-hour windows from the same opt-in encrypted history and reports a hostname absent from the prior window or a conservative per-host query-volume increase. It requires at least five valid forwarded observations in the prior window; a volume cue additionally requires at least two prior queries, six recent queries, and a threefold increase. If the history reaches its 100-record cap, comparisons are suppressed because older baseline observations may have been evicted.
 
-The view excludes best-effort socket-owner labels and does not infer an initiating app, connection, data transfer, maliciousness, or a persistent baseline. This is a local destination summary, not the per-app anomaly detector described above. A broader implementation remains blocked on reliable, versioned app-attributed observations and a tested feedback/baseline lifecycle. The current slice adds no permission, background worker, notification, network request, or separate store.
+This is a source-scoped DNS sample comparison, not the per-app/version baseline described above. The view excludes best-effort socket-owner labels and does not infer an initiating app, connection, data transfer, maliciousness, or first-ever observation. Persistent per-app baselines, app-version resets, user feedback, broader OS evidence, and alert lifecycle remain unimplemented. The change adds no permission, background worker, notification, network request, or separate store.
 

@@ -46,7 +46,7 @@ internal object LocalDnsEventHistory {
     const val DEFAULT_RETENTION_DAYS = 7
     val RETENTION_OPTIONS_DAYS = listOf(1, 7, 30)
 
-    private const val MAX_EVENTS = 100
+    const val MAX_EVENTS = 100
     private const val MAX_DOMAIN_LENGTH = 253
     private const val MAX_STORED_HISTORY_BYTES = 256 * 1024
 

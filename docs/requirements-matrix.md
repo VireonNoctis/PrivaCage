@@ -1,10 +1,11 @@
 # PrivaCage requirement and dependency matrix
 
-**Baseline:** 29 November 2026  
+**Baseline:** 30 November 2026  
 **Repository:** \`VireonNoctis/PrivaCage\`  
 **Working branch:** \`fix/california-drop-consumer-entrypoint\` (existing PR #26 only)  
 **Initial matrix baseline:** 202951e3cab0e86844f2b33143f6bbd3fd528c60  
-**Engineering baseline for this update:** 5d215d3549ada606fd93f62988ea50ce5490f659
+**Pre-change audit head:** 59db99ec2200ac4def30f34f287b2189612fd4e9
+**Current change:** source-scoped Android DNS activity-change review; exact-head CI pending
 
 This is the delivery control matrix for the product vision in [READMEFINAL.md](../READMEFINAL.md). It is deliberately evidence-led: a green CI run does not satisfy physical-device, OEM, legal, entitlement, deployment, or operator gates. Update each row when implementation, dependencies, tests, or external evidence change. Keep the product vision intact even when a platform cannot provide the requested authority.
 
@@ -29,7 +30,7 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 | P07 | Static APK privacy label and comparison | User-selected bounded APK → manifest/DEX parser → signature verifier → tracker catalogue → structured report/diff | Partial | Static inspection/diff exists. More hostile-input coverage and explanation remain; no execution or runtime destination claim. |
 | P08 | Local legal-rights drafts and DROP checklist | Jurisdiction/request applicability → official-source template → user-reviewed draft → local metadata tracker → user-recorded receipt/outcome | Partial | UK GDPR/California CCPA drafts and user-guided DROP checklist exist. No automatic sending or company-side deletion verification. Qualified legal review remains a release gate. |
 | P09 | Additional jurisdictions and data-broker opt-out | Official jurisdiction source → eligibility/exemption rules → source-backed checklist → consented submission or human handoff → local reminders | Planned | No additional jurisdiction may be added without current official sources and qualified legal review. Do not store identity documents by default. |
-| P10 | Local anomaly alerts | Typed observed evidence → per-app/source baseline → bounded rolling window → explainable deviation → user review | Partial (DNS destination review only; Android tests/build passed on code head `c188ee4`) | Android groups valid hostnames from forwarded DNS queries in the opt-in encrypted retained history and reports first/last recorded time, query count, and tracker-catalog context. It does not create a persistent baseline, attribute events to apps, infer connections/data transfer, or generate general behavior alerts. |
+| P10 | Local anomaly alerts | Typed observed evidence → source-scoped rolling comparison → explainable deviation → user review; verified per-app baselines remain a separate future dependency | Partial (source-scoped DNS activity-change review added; exact-head CI pending) | Android compares adjacent six-hour windows from opt-in encrypted forwarded-DNS history. First-seen-in-window cues require at least five prior observations; volume cues require at least two prior host queries, six recent queries and a threefold increase. All comparison is suppressed at the 100-record cap. No persistent per-app/version baseline, verified app attribution, broader OS evidence, feedback lifecycle, connection or data-transfer claim is present. |
 | P11 | User-saved device privacy timeline | Android public/best-effort settings adapter → typed snapshot → Keystore AES-GCM store → bounded comparison → redacted JSON export | Implemented verification pending | Opt-in only, max 30 records/256 KiB, export redacts Private DNS hostnames and omits record IDs. Physical-device/OEM and Keystore lifecycle validation remain. |
 | P12 | Cellular downgrade warning and device-security onboarding | Foreground Android telephony observer → bounded classification → separate user-reported checklist → encrypted store → settings handoff | Implemented verification pending | Default-subscription packet-data signal only; not cipher/false-base-station detection or 2G enforcement. Physical device/OEM/carrier validation remains. |
 | P13 | Monitoring-access and coercive-monitoring review | User-triggered OS-exposed settings → provenance-labelled read-only result → safe explanation and recovery guidance | Partial | First stock Android slice is on main via PR #25; it is not a stalkerware diagnosis. Broader coverage and safety review remain. |
@@ -60,6 +61,7 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 | I10 | Android source-review ledger | Catalogue entry + selected source → domain-separated SHA-256 fingerprint → bounded local JSON ledger → review gate before external handoff | Implemented verification pending | New JVM tests cover exact-source/content binding, persistence shape, stale entries and invalid ledger data; exact-head Android build/CI and physical-device interaction remain. |
 | I11 | Android DNS destination review | Encrypted LocalDnsEventHistory → validated typed observations → IDN/hostname normalization → bounded grouping → tracker-domain classifier → user-triggered Android view | Partial; JVM tests and APK build passed on code head c188ee4 | Only forwarded DNS queries in the current retained 100-event window are grouped. The view omits socket-owner attribution and explicitly does not prove a connection, data transfer, or initiating app. It has no persistent per-app baseline. |
 | I12 | Guided DNS setup configuration contract | Canonical tracker catalogue → DnsSetupPlanner → exact unique hostname set + manual rules → LocalDnsConfigurationStore.encode/save → VPN service configuration read | Implemented verification pending | The wizard uses the existing encrypted schema rather than a parallel store. Planner tests cover recommendation filtering, advanced selection, duplicate domains and invalid hostnames. Exact-head Android CI and physical-device UX/lifecycle verification remain. |
+| I13 | Android DNS activity-change review | Encrypted LocalDnsEventHistory → typed observations → IDN/hostname validation → adjacent six-hour comparison → conservative signal thresholds → user-triggered UI | Implemented verification pending | JVM tests cover source filtering, window boundaries, minimum prior sample, per-host surge thresholds, history-cap suppression, output bounds, catalogue context and evidence limitations. Exact-head Android build/tests and physical-device screen-reader/layout review remain. This is not a persistent per-app baseline. |
 
 ## Cross-cutting privacy and security safeguards
 
@@ -107,12 +109,14 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 | T13 | Production web deployment | HTTPS, same-origin reverse proxy, trusted-proxy configuration, 404, headers, logs and rollback | Implemented verification pending; CI is not deployment evidence. |
 | T14 | Release security gate | Telemetry/dependency inventory, secret scan, bounds, redaction, provenance, accessibility, rollback, claim/code parity | Partial; no single release gate yet proves all controls. |
 | T15 | Guided DNS setup workflow | Planner unit tests, Android compile/APK, encrypted-store integration, MainActivity return path and save-failure handling | Implemented verification pending | DnsSetupPlannerTest covers profile filtering and selection contracts; exact-head Android app/DNS workflow must compile the activity and execute all Android JVM tests. Device UI, configuration reload after activity return and active-session restart messaging require physical-device validation. |
+| T16 | DNS activity-change review | Synthetic typed history fixtures → DnsActivityChangeReview → rendered report → MainActivity action | Implemented verification pending | DnsActivityChangeReviewTest covers forwarded-only evidence, malformed hosts, adjacent windows, future/out-of-window events, insufficient and capped history, novelty and volume thresholds, bounded ordering, catalogue context, and claim wording. Exact-head Android workflows and physical-device accessibility review remain. |
 
-## Current code-bearing CI snapshot — 29 November 2026
+## Current engineering snapshot — 30 November 2026
 
-- **Pre-wizard code-bearing head:** c188ee40b80e768dc8302743b67dffb0fe7312c2 on PR #26; this historical snapshot does not verify the guided setup activity.
-- The guided DNS setup change is pending exact-head CI on its new commit. Do not mark T15 or P01 verified until Android compile, unit tests and the MainActivity/store integration pass.
-- Physical-device UI, active VPN restart behavior, Android Keystore lifecycle, and resolver interoperability remain external validation gates.
+- Pre-change PR #26 head: `59db99ec2200ac4def30f34f287b2189612fd4e9`.
+- This change adds a source-scoped Android DNS activity comparison to the existing encrypted-history reader and MainActivity. It does not alter the history schema or write a separate baseline.
+- Exact-head CI is pending for the new code-bearing commit. Do not mark I13, T16, or P10 verified until the Android app/DNS, Android privacy, and DNS-policy workflows complete successfully.
+- Physical-device screen-reader/layout review, Android Keystore lifecycle, VPN routing, and resolver interoperability remain external validation gates.
 - The performance workflow completed, but its emulator benchmark step was skipped because the hosted runner did not expose readable/writable `/dev/kvm`; no performance measurements were collected.
 - This is CI evidence only. Physical Android/OEM/Keystore/VPN/SAF validation, Windows edition/MDM rollback validation, and other external gates remain separate.
 
