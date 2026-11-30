@@ -11,6 +11,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
+import java.util.UUID
 
 class DnsActivityChangeReviewControllerTest {
     @Test
@@ -57,11 +58,10 @@ class DnsActivityChangeReviewControllerTest {
             )
             await(completed)
             assertEquals(DnsActivityChangeReviewState.Loading, states.first())
-            assertEquals(
-                DnsActivityChangeReviewState.Completed("bounded DNS report"),
-                states.last()
-            )
-            assertTrue(DnsActivityChangeReviewPresenter.present(states.last()).actionEnabled)
+            val completedState = states.last() as DnsActivityChangeReviewState.Completed
+            assertEquals("bounded DNS report", completedState.report)
+            assertEquals(completedState.reviewId, UUID.fromString(completedState.reviewId).toString())
+            assertTrue(DnsActivityChangeReviewPresenter.present(completedState).actionEnabled)
         } finally {
             controller.close()
         }

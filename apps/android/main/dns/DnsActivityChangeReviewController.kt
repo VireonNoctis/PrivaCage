@@ -5,6 +5,7 @@ import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
 import java.util.concurrent.Executors
+import java.util.UUID
 import java.util.concurrent.RejectedExecutionException
 
 internal enum class DnsActivityChangeReviewStartResult {
@@ -19,7 +20,7 @@ internal sealed interface DnsActivityChangeReviewState {
     object Idle : DnsActivityChangeReviewState
     object HistoryDisabled : DnsActivityChangeReviewState
     object Loading : DnsActivityChangeReviewState
-    data class Completed(val report: String) : DnsActivityChangeReviewState
+    data class Completed(val report: String, val reviewId: String) : DnsActivityChangeReviewState
     data class Failed(val message: String) : DnsActivityChangeReviewState
     object Cancelled : DnsActivityChangeReviewState
 }
@@ -182,7 +183,7 @@ internal class DnsActivityChangeReviewController(
         val result = try {
             val report = reportProvider()
             if (historyEnabled()) {
-                DnsActivityChangeReviewState.Completed(report)
+                DnsActivityChangeReviewState.Completed(report, UUID.randomUUID().toString())
             } else {
                 DnsActivityChangeReviewState.HistoryDisabled
             }

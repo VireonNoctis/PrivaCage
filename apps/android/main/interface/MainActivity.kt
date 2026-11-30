@@ -808,6 +808,19 @@ class MainActivity : Activity() {
             setPadding(0, dp(6), 0, dp(6))
         }
         root.addView(dnsActivityChangeText, matchWidth())
+        var latestDnsActivityReviewId: String? = null
+        val dnsActivityFeedbackText = TextView(this).apply {
+            text = "Optional feedback is encrypted locally. It stores a random review ID, timestamp and selected outcome only—not DNS hostnames or event contents."
+            textSize = 12f
+            setPadding(0, dp(6), 0, dp(4))
+        }
+        val dnsActivityFeedbackButton = Button(this).apply {
+            text = "Record outcome for the last review"
+            isEnabled = false
+        }
+        val dnsActivityFeedbackHistoryButton = Button(this).apply {
+            text = "View / clear saved review feedback"
+        }
         val dnsActivityChangeButton = Button(this).apply {
             text = "Review recent DNS activity changes"
         }
@@ -820,6 +833,9 @@ class MainActivity : Activity() {
                 onState = { state ->
                     if (!isFinishing && !isDestroyed) {
                         val presentation = DnsActivityChangeReviewPresenter.present(state)
+                        val completed = state as? DnsActivityChangeReviewState.Completed
+                        latestDnsActivityReviewId = completed?.reviewId
+                        dnsActivityFeedbackButton.isEnabled = completed != null
                         dnsActivityChangeText.text = presentation.message
                         dnsActivityChangeButton.isEnabled = presentation.actionEnabled
                     }
@@ -849,6 +865,72 @@ class MainActivity : Activity() {
             }
         }
         root.addView(dnsActivityChangeButton, matchWidth())
+        dnsActivityFeedbackButton.setOnClickListener {
+            val reviewId = latestDnsActivityReviewId
+            if (reviewId == null) {
+                dnsActivityFeedbackText.text = "Run a successful DNS activity review before recording feedback."
+            } else {
+                val choices = arrayOf("Useful", "Expected activity", "Needs follow-up")
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Record your outcome for the last review")
+                    .setItems(choices) { _, selected ->
+                        val outcome = when (selected) {
+                            0 -> DnsActivityReviewOutcome.USEFUL
+                            1 -> DnsActivityReviewOutcome.EXPECTED_ACTIVITY
+                            else -> DnsActivityReviewOutcome.NEEDS_FOLLOW_UP
+                        }
+                        try {
+                            val saved = DnsActivityReviewFeedbackLedger.record(
+                                this@MainActivity,
+                                reviewId,
+                                outcome
+                            )
+                            dnsActivityFeedbackText.text =
+                                "Saved locally: " + outcome.displayName + ". " + saved.size +
+                                    " review outcome(s) retained. This does not change rules or alert thresholds."
+                        } catch (_: IOException) {
+                            dnsActivityFeedbackText.text =
+                                "Could not save feedback. Existing encrypted feedback was preserved."
+                        }
+                    }
+                    .setNegativeButton("Cancel", null)
+                    .show()
+            }
+        }
+        dnsActivityFeedbackHistoryButton.setOnClickListener {
+            try {
+                val records = DnsActivityReviewFeedbackLedger.read(this@MainActivity)
+                val dialog = AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Saved DNS review feedback")
+                    .setMessage(DnsActivityReviewFeedbackLedger.renderHistory(records))
+                    .setNegativeButton("Close", null)
+                if (records.isNotEmpty()) {
+                    dialog.setPositiveButton("Clear saved feedback") { _, _ ->
+                        try {
+                            val cleared = DnsActivityReviewFeedbackLedger.clear(this@MainActivity)
+                            dnsActivityFeedbackText.text = if (cleared) {
+                                "Saved DNS review feedback was cleared from app-private preferences."
+                            } else {
+                                "Android did not confirm removal of saved DNS review feedback."
+                            }
+                        } catch (_: IOException) {
+                            dnsActivityFeedbackText.text =
+                                "Could not clear saved DNS review feedback. Existing data was preserved."
+                        }
+                    }
+                }
+                dialog.show()
+            } catch (_: IOException) {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle("Review feedback unavailable")
+                    .setMessage("Saved feedback could not be authenticated or parsed. Existing encrypted data was preserved.")
+                    .setPositiveButton("Close", null)
+                    .show()
+            }
+        }
+        root.addView(dnsActivityFeedbackText, matchWidth())
+        root.addView(dnsActivityFeedbackButton, matchWidth())
+        root.addView(dnsActivityFeedbackHistoryButton, matchWidth())
 
         val dnsRetentionButton = Button(this).apply {
             text = "Change DNS history retention (${LocalDnsEventHistory.retentionLabel(LocalDnsEventHistory.retentionDays(this@MainActivity))})"
