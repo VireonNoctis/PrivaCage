@@ -265,6 +265,62 @@ class DnsActivityChangeReviewControllerTest {
         assertEquals("Review failed.", failed.message)
     }
 
+
+    @Test
+    fun disablingHistoryDuringTheReadDiscardsTheComputedReport() {
+        val enabled = java.util.concurrent.atomic.AtomicBoolean(true)
+        val entered = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val completed = CountDownLatch(1)
+        val states = CopyOnWriteArrayList<DnsActivityChangeReviewState>()
+        val controller = createController(
+            historyEnabled = { enabled.get() },
+            onState = {
+                states.add(it)
+                if (it == DnsActivityChangeReviewState.HistoryDisabled) completed.countDown()
+            }
+        )
+
+        try {
+            assertEquals(
+                DnsActivityChangeReviewStartResult.STARTED,
+                controller.review {
+                    entered.countDown()
+                    release.await()
+                    "report must be discarded"
+                }
+            )
+            await(entered)
+            enabled.set(false)
+            release.countDown()
+            await(completed)
+            assertEquals(DnsActivityChangeReviewState.HistoryDisabled, states.last())
+            assertFalse(states.any { it is DnsActivityChangeReviewState.Completed })
+        } finally {
+            release.countDown()
+            controller.close()
+        }
+    }
+
+    @Test
+    fun startResultPresentationKeepsDuplicateAndClosedActionsDisabled() {
+        val duplicate = DnsActivityChangeReviewPresenter.presentStartResult(
+            DnsActivityChangeReviewStartResult.ALREADY_RUNNING
+        )
+        val closed = DnsActivityChangeReviewPresenter.presentStartResult(
+            DnsActivityChangeReviewStartResult.CLOSED
+        )
+
+        assertFalse(checkNotNull(duplicate).actionEnabled)
+        assertTrue(duplicate.message.contains("already running"))
+        assertFalse(checkNotNull(closed).actionEnabled)
+        assertTrue(closed.message.contains("Reopen PrivaCage"))
+        assertEquals(
+            null,
+            DnsActivityChangeReviewPresenter.presentStartResult(DnsActivityChangeReviewStartResult.STARTED)
+        )
+    }
+
     private fun createController(
         historyEnabled: () -> Boolean = { true },
         worker: ExecutorService = Executors.newSingleThreadExecutor(),
