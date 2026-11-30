@@ -4,6 +4,7 @@ import java.io.IOException
 import java.util.concurrent.Executor
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Future
+import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
 
 internal enum class DnsActivityChangeReviewStartResult {
@@ -65,6 +66,22 @@ internal object DnsActivityChangeReviewPresenter {
                 actionEnabled = true
             )
         }
+
+    fun presentStartResult(
+        result: DnsActivityChangeReviewStartResult
+    ): DnsActivityChangeReviewPresentation? = when (result) {
+        DnsActivityChangeReviewStartResult.ALREADY_RUNNING -> DnsActivityChangeReviewPresentation(
+            message = "A DNS activity-change review is already running.",
+            actionEnabled = false
+        )
+        DnsActivityChangeReviewStartResult.CLOSED -> DnsActivityChangeReviewPresentation(
+            message = "The DNS activity-change review is no longer available. Reopen PrivaCage and try again.",
+            actionEnabled = false
+        )
+        DnsActivityChangeReviewStartResult.STARTED,
+        DnsActivityChangeReviewStartResult.HISTORY_DISABLED,
+        DnsActivityChangeReviewStartResult.REJECTED -> null
+    }
 }
 
 /**
@@ -80,6 +97,28 @@ internal class DnsActivityChangeReviewController(
     private val callbackExecutor: Executor,
     private val onState: (DnsActivityChangeReviewState) -> Unit
 ) : AutoCloseable {
+    companion object {
+        private const val WORKER_THREAD_NAME = "PrivaCage-DNS-activity-change-review"
+
+        fun create(
+            historyEnabled: () -> Boolean,
+            callbackExecutor: Executor,
+            onState: (DnsActivityChangeReviewState) -> Unit
+        ): DnsActivityChangeReviewController {
+            val worker = Executors.newSingleThreadExecutor { command ->
+                Thread(command, WORKER_THREAD_NAME).apply {
+                    isDaemon = true
+                }
+            }
+            return DnsActivityChangeReviewController(
+                historyEnabled = historyEnabled,
+                worker = worker,
+                callbackExecutor = callbackExecutor,
+                onState = onState
+            )
+        }
+    }
+
     private val lock = Any()
     private var generation = 0L
     private var activeRequest = false
@@ -139,7 +178,12 @@ internal class DnsActivityChangeReviewController(
         reportProvider: () -> String
     ) {
         val result = try {
-            DnsActivityChangeReviewState.Completed(reportProvider())
+            val report = reportProvider()
+            if (historyEnabled()) {
+                DnsActivityChangeReviewState.Completed(report)
+            } else {
+                DnsActivityChangeReviewState.HistoryDisabled
+            }
         } catch (_: IOException) {
             DnsActivityChangeReviewState.Failed(DnsActivityChangeReviewPresenter.HISTORY_READ_FAILED_MESSAGE)
         } catch (_: InterruptedException) {
