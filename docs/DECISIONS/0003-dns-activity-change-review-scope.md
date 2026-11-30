@@ -21,11 +21,11 @@ Add an on-demand, source-scoped comparison of two adjacent six-hour windows usin
 - Report a per-host volume increase only when the previous window has at least two queries, the recent window has at least six, and the recent count is at least three times the previous count.
 - Suppress all comparison signals when the retained history reaches its 100-event cap, because older baseline evidence may have been evicted.
 - Bound output to 20 signals and include timestamps plus the existing tracker-catalogue context.
-- Compute the report on demand; do not persist a second baseline, add a permission, start a worker, send a notification, or make a network request.
+- Compute the report on demand and do not persist a second baseline, add a permission, send a notification, or make a network request. The user-triggered foreground read uses one owned single-thread executor, rejects overlapping requests, is cancelled when MainActivity stops, rechecks history consent before display, and shuts down when the Activity is destroyed. This is not a scheduled or persistent background worker.
 
 ## Consequences
 
-The feature provides a deterministic, explainable review cue without implying maliciousness, app attribution, a completed connection, or data transfer. The existing opt-in encryption and retention rules remain the data boundary.
+The feature provides a deterministic, explainable review cue without implying maliciousness, app attribution, a completed connection, or data transfer. Its asynchronous UI lifecycle prevents duplicate reads and stale results from being rendered after cancellation or Activity destruction. The existing opt-in encryption and retention rules remain the data boundary.
 
 This is not the final anomaly detector. Per-app/version baselines, reliable attribution, broader OS evidence, reversible user feedback, learning-period coverage, and a complete alert lifecycle remain unimplemented until their observation sources can be verified.
 
