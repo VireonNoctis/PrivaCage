@@ -349,6 +349,30 @@ class DnsActivityChangeReviewControllerTest {
         }
     }
 
+
+    @Test
+    fun interruptedReadReturnsTheUiToARecoverableFailureState() {
+        val states = CopyOnWriteArrayList<DnsActivityChangeReviewState>()
+        val failed = CountDownLatch(1)
+        val controller = createController(onState = {
+            states.add(it)
+            if (it is DnsActivityChangeReviewState.Failed) failed.countDown()
+        })
+
+        try {
+            assertEquals(
+                DnsActivityChangeReviewStartResult.STARTED,
+                controller.review { throw InterruptedException("private worker detail") }
+            )
+            await(failed)
+            val state = states.last() as DnsActivityChangeReviewState.Failed
+            assertEquals(DnsActivityChangeReviewPresenter.REVIEW_FAILED_MESSAGE, state.message)
+            assertTrue(DnsActivityChangeReviewPresenter.present(state).actionEnabled)
+        } finally {
+            controller.close()
+        }
+    }
+
     private fun createController(
         historyEnabled: () -> Boolean = { true },
         worker: ExecutorService = Executors.newSingleThreadExecutor(),
