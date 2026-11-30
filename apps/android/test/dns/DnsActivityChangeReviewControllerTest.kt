@@ -321,6 +321,34 @@ class DnsActivityChangeReviewControllerTest {
         )
     }
 
+
+    @Test
+    fun rejectedUiDispatcherPreventsTheHistoryReadFromStarting() {
+        val worker = Executors.newSingleThreadExecutor()
+        var providerCalled = false
+        val controller = DnsActivityChangeReviewController(
+            historyEnabled = { true },
+            worker = worker,
+            callbackExecutor = Executor {
+                throw java.util.concurrent.RejectedExecutionException("UI is no longer accepting callbacks")
+            },
+            onState = { throw AssertionError("A rejected callback must not reach the UI.") }
+        )
+
+        try {
+            assertEquals(
+                DnsActivityChangeReviewStartResult.REJECTED,
+                controller.review {
+                    providerCalled = true
+                    "must not run without a UI lifecycle"
+                }
+            )
+            assertFalse(providerCalled)
+        } finally {
+            controller.close()
+        }
+    }
+
     private fun createController(
         historyEnabled: () -> Boolean = { true },
         worker: ExecutorService = Executors.newSingleThreadExecutor(),
