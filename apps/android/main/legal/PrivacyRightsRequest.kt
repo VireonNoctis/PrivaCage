@@ -67,9 +67,10 @@ internal data class RightsResponsePlanningDates(
  * confirms that a controller received a request, or claims the controller deleted data.
  *
  * CCPA response-period sources rechecked 28 November 2026; UK GDPR source review 27 October 2026.
- * The consumer-facing California DROP entrypoint was rechecked 8 November 2026. Deadline
- * calculations are planning aids; applicable law,
- * eligibility, identity checks, holidays, extensions and regulator guidance must be checked.
+ * California DROP consumer guidance and the 2027 processing-cycle update were rechecked
+ * against CalPrivacy on 1 December 2026. Deadline calculations are planning aids; applicable law,
+ * eligibility, representative rules, identity checks, holidays, exemptions and regulator guidance
+ * must be checked before using an official service.
  */
 object PrivacyRightsRequestBuilder {
     internal fun supportsIndividualReceiptDate(jurisdiction: RightsJurisdiction): Boolean =
@@ -166,7 +167,7 @@ object PrivacyRightsRequestBuilder {
                     "For covered delete, correct and know requests, the CPPA requires confirmation of receipt no later than 10 business days after receipt and a substantive response within a 45-calendar-day period that begins on the receipt date. This planning date counts the receipt date as day one. A further 45 calendar days may be used when necessary and after notice, for a maximum 90-calendar-day period that also begins on the receipt date. The acknowledgement and extension dates are user-facing planning dates, not proof of receipt or a legal determination. Business-day dates count Monday-Friday only and do not account for California state holidays or business closures. Verify eligibility, exceptions and current rules."
             }
             RightsJurisdiction.CALIFORNIA_DROP ->
-                "This is a user-guided route through California's official DROP mechanism, not a direct submission by PrivaCage. CalPrivacy says brokers must access DROP at least once every 45 days; after initial processing they must re-check and delete newly matching data at least every 45 days. Status updates may take up to 90 days and vary by broker. These are broker processing/status windows, not an individual response deadline or a guarantee; check your official DROP profile."
+                "This is a user-guided route through California's official DROP mechanism, not a direct submission by PrivaCage. CalPrivacy says brokers may take up to 90 days to report initial processing. The broker processing cycle is 45 days through 31 December 2026 and changes to 30 days on 1 January 2027 under AB 883. The local planner uses these windows only to suggest when a user may revisit the official profile; they are not a consumer deadline, a request to resubmit, or a guarantee. Check the official profile for actual broker status."
         }
         val message = when (jurisdiction) {
             RightsJurisdiction.UK_GDPR -> buildString {
@@ -199,7 +200,7 @@ object PrivacyRightsRequestBuilder {
                 append("2. Review California residency eligibility for the person whose request is being made, any representative/guardian rules, and the identity-verification and data-handling notices.\n")
                 append("3. Choose what information to provide on the official service; PrivaCage does not collect or submit it.\n")
                 append("4. Keep your DROP ID private. Do not paste it into PrivaCage or share it; use the official profile to check status.\n")
-                append("5. Record the submission date and any later responses separately.\n\n")
+                append("5. Record only the submission date and dates you checked status in PrivaCage. Never enter your DROP ID, identity details, or identity documents here.\\n\\n")
                 append("Requested action: direct the official mechanism to process a deletion request for eligible, non-exempt data-broker information.\n")
                 append("This checklist is not a submission receipt or proof of deletion.")
             }
