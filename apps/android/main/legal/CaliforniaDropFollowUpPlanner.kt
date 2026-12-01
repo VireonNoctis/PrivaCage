@@ -42,14 +42,20 @@ internal object CaliforniaDropFollowUpPlanner {
 
     val UPDATED_PROCESSING_INTERVAL_EFFECTIVE_ON: LocalDate = LocalDate.of(2027, 1, 1)
 
+    fun requireSubmissionDateNotInFuture(
+        submittedOn: LocalDate,
+        today: LocalDate = LocalDate.now()
+    ) {
+        require(!submittedOn.isAfter(today)) {
+            "The user-reported DROP submission date cannot be in the future."
+        }
+    }
+
     fun plan(
         submittedOn: LocalDate,
         lastStatusCheckedOn: LocalDate?,
         today: LocalDate = LocalDate.now()
     ): CaliforniaDropFollowUpPlan {
-        require(!submittedOn.isAfter(today)) {
-            "The user-reported DROP submission date cannot be in the future."
-        }
         require(lastStatusCheckedOn == null || !lastStatusCheckedOn.isBefore(submittedOn)) {
             "A DROP status-check date cannot be earlier than the recorded submission date."
         }
