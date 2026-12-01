@@ -3,7 +3,7 @@
 
 This file preserves the broad product requirements and long-term direction for PrivaCage. It is **not** a claim that every item is already implemented. The current implementation overview is in README.md; the current architecture is in docs/architecture.md; Android-specific behavior and limits are in apps/android/README.md. A roadmap item may be called verified only when its source code, tests, and required platform checks support the claim.
 
-> **Scope rule:** stock Android and iOS apps cannot universally inspect other apps' system calls, defeat encrypted DNS/tunnels, or force-disable privileged OS services. Root/system builds, managed-device APIs, custom operating systems, and approved iOS NetworkExtension entitlements are separate product tiers. A control that depends on unavailable authority stays clearly marked as blocked or platform-specific; it must never simulate success.
+> **Scope rule:** stock Android and iOS apps cannot universally inspect other apps' system calls, defeat encrypted DNS/tunnels, or force-disable privileged OS services. Root/system builds, managed-device APIs, custom operating systems, and approved iOS NetworkExtension entitlements are separate product tiers. A control that depends on unavailable authority stays clearly marked as blocked or platform-specific; it must never simulate success. The living [requirements and integration matrix](docs/roadmap/requirements-matrix.md) records every feature, dependency, acceptance path and external gate.
 
 ## Current implementation status (30 November 2026)
 
@@ -40,7 +40,7 @@ The table is intentionally conservative. A unit test proves only the behavior it
 ---
 
 ## Table of Contents
-- [Current implementation status](#current-implementation-status-30-november-2026)
+- [Requirements and integration matrix](docs/roadmap/requirements-matrix.md)\n- [Current implementation status](#current-implementation-status-30-november-2026)
 - [Target feature set and delivery status](#target-feature-set-and-delivery-status)
 - [Target architecture](#target-architecture-not-a-claim-that-each-component-is-shipped)
 - [Historical proposed repo structure](#original-proposed-repo-structure-historical-design-reference)
