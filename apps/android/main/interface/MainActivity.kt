@@ -30,6 +30,9 @@ import org.json.JSONObject
 import org.privacage.audit.AuditExportRequest
 import org.privacage.audit.AuditExportResult
 import org.privacage.audit.LocalAuditExporter
+import org.privacage.rights.CaliforniaDropFollowUpEntry
+import org.privacage.rights.CaliforniaDropFollowUpOverviewBuilder
+import org.privacage.rights.CaliforniaDropFollowUpOverviewPresenter
 import org.privacage.rights.CaliforniaDropFollowUpPlanner
 import org.privacage.rights.CaliforniaDropFollowUpPresenter
 import org.privacage.rights.PrivacyRight
@@ -1150,6 +1153,10 @@ class MainActivity : Activity() {
         root.addView(Button(this).apply {
             text = "View / update local request tracker"
             setOnClickListener { showRightsRequestTracker(rightsTrackerText) }
+        }, matchWidth())
+        root.addView(Button(this).apply {
+            text = "Review California DROP follow-ups"
+            setOnClickListener { showDropFollowUpOverview(rightsTrackerText) }
         }, matchWidth())
         root.addView(Button(this).apply {
             text = "Clear local request tracker"
@@ -3604,32 +3611,89 @@ class MainActivity : Activity() {
     private fun refreshRightsTrackerText(view: TextView) {
         try {
             val records = LocalRightsRequestStore.list(this)
+            val today = LocalDate.now()
+            val overview = CaliforniaDropFollowUpOverviewBuilder.create(
+                records.asSequence()
+                    .filter { it.jurisdiction == RightsJurisdiction.CALIFORNIA_DROP }
+                    .map { record ->
+                        CaliforniaDropFollowUpEntry(
+                            recordId = record.id,
+                            preparedOn = record.preparedOn,
+                            submittedOn = record.dropSubmittedOn,
+                            lastStatusCheckedOn = record.dropLastStatusCheckedOn
+                        )
+                    }
+                    .toList(),
+                today
+            )
             view.text = if (records.isEmpty()) {
                 "No request-tracker records. Creating a draft saves only metadata; it does not mean a request was submitted."
             } else buildString {
-                append("Saved tracker entries: ").append(records.size).append("/100\n")
+                append("Saved tracker entries: ").append(records.size).append("/100\\n")
                 records.asReversed().take(5).forEach { record ->
-                    append("• ").append(record.displayLabel()).append('\n')
+                    append("• ").append(record.displayLabel(today)).append('\\n')
                 }
-                append("\nStatuses are user-reported workflow states, not independent evidence of receipt, compliance or deletion.")
-                val dropRecords = records.filter {
-                    it.jurisdiction == RightsJurisdiction.CALIFORNIA_DROP && it.dropSubmittedOn != null
-                }
-                if (dropRecords.isNotEmpty()) {
-                    val dueDropChecks = dropRecords.count { record ->
-                        CaliforniaDropFollowUpPlanner.plan(
-                            checkNotNull(record.dropSubmittedOn),
-                            record.dropLastStatusCheckedOn
-                        ).isCheckRecommended
+                append("\\nStatuses are user-reported workflow states, not independent evidence of receipt, compliance or deletion.")
+                if (overview.hasEntries) {
+                    append("\\n\\n").append(CaliforniaDropFollowUpOverviewPresenter.summary(overview))
+                    CaliforniaDropFollowUpOverviewPresenter.reminderLines(overview).forEach { line ->
+                        append("\\n• ").append(line)
                     }
-                    append("\nDROP status checks recommended now: ").append(dueDropChecks)
-                    append(". These reminders appear when you open the tracker; no notification or background job is scheduled.")
+                    append("\\nThese local reminders appear when the tracker is opened; no notification or background job is scheduled.")
                 }
             }
         } catch (exception: Exception) {
             view.text = "Local request tracker is unreadable. Existing data was preserved; it was not reset. " +
                 (exception.message ?: exception.javaClass.simpleName)
         }
+    }
+
+    private fun showDropFollowUpOverview(trackerView: TextView) {
+        val records = try {
+            LocalRightsRequestStore.list(this)
+        } catch (exception: Exception) {
+            statusText.text = "The local request tracker could not be read and was not overwritten."
+            refreshRightsTrackerText(trackerView)
+            return
+        }
+        val dropRecords = records.filter { it.jurisdiction == RightsJurisdiction.CALIFORNIA_DROP }
+        val today = LocalDate.now()
+        val overview = try {
+            CaliforniaDropFollowUpOverviewBuilder.create(
+                dropRecords.map { record ->
+                    CaliforniaDropFollowUpEntry(
+                        recordId = record.id,
+                        preparedOn = record.preparedOn,
+                        submittedOn = record.dropSubmittedOn,
+                        lastStatusCheckedOn = record.dropLastStatusCheckedOn
+                    )
+                },
+                today
+            )
+        } catch (_: Exception) {
+            statusText.text = "DROP follow-up dates could not be reviewed. Existing tracker data was preserved."
+            return
+        }
+        if (!overview.hasEntries) {
+            statusText.text = "No California DROP checklist entries are saved."
+            return
+        }
+
+        val labels = overview.items.map(CaliforniaDropFollowUpOverviewPresenter::entryLabel).toTypedArray()
+        AlertDialog.Builder(this)
+            .setTitle("California DROP follow-ups")
+            .setMessage(CaliforniaDropFollowUpOverviewPresenter.detailedSummary(overview))
+            .setItems(labels) { _, selectedIndex ->
+                val selected = overview.items[selectedIndex]
+                val record = dropRecords.firstOrNull { it.id == selected.recordId }
+                if (record == null) {
+                    statusText.text = "The selected DROP tracker entry no longer exists. Refresh the overview."
+                } else {
+                    showRightsRequestActions(record, trackerView)
+                }
+            }
+            .setNegativeButton("Close", null)
+            .show()
     }
 
     private fun showRightsRequestTracker(trackerView: TextView) {
