@@ -3629,17 +3629,17 @@ class MainActivity : Activity() {
             view.text = if (records.isEmpty()) {
                 "No request-tracker records. Creating a draft saves only metadata; it does not mean a request was submitted."
             } else buildString {
-                append("Saved tracker entries: ").append(records.size).append("/100\\n")
+                append("Saved tracker entries: ").append(records.size).append("/100\n")
                 records.asReversed().take(5).forEach { record ->
-                    append("• ").append(record.displayLabel(today)).append('\\n')
+                    append("• ").append(record.displayLabel(today)).append('\n')
                 }
-                append("\\nStatuses are user-reported workflow states, not independent evidence of receipt, compliance or deletion.")
+                append("\nStatuses are user-reported workflow states, not independent evidence of receipt, compliance or deletion.")
                 if (overview.hasEntries) {
-                    append("\\n\\n").append(CaliforniaDropFollowUpOverviewPresenter.summary(overview))
+                    append("\n\n").append(CaliforniaDropFollowUpOverviewPresenter.summary(overview))
                     CaliforniaDropFollowUpOverviewPresenter.reminderLines(overview).forEach { line ->
-                        append("\\n• ").append(line)
+                        append("\n• ").append(line)
                     }
-                    append("\\nThese local reminders appear when the tracker is opened; no notification or background job is scheduled.")
+                    append("\nThese local reminders appear when the tracker is opened; no notification or background job is scheduled.")
                 }
             }
         } catch (exception: Exception) {
