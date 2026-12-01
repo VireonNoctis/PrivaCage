@@ -67,7 +67,12 @@ An output is “verified cleaned” only for the specific field categories and f
 - Email send failure does not change status to submitted.
 - Duplicate sends are prevented or clearly confirmed.
 - Response says data retained under an exception; UI records response without automatically judging legality.
-- California DROP flow uses the official user-facing mechanism; no private/undocumented API calls occur.\n- An early user-reported status check does not postpone the initial 90-day check.\n- The 45-day / 30-day processing-cycle transition is tested on both sides of 1 January 2027.\n- The overview classifies awaiting-submission, initial-window, upcoming, due-today and overdue entries, sorts actionable rows first, and caps the tracker view at 100 entries.\n- Duplicate IDs, malformed chronology, future user-entered dates and orphan status-check dates are rejected without replacing encrypted tracker data.\n- Overview text never renders the local record reference, DROP ID, identity fields or broker outcome; selecting a row reconnects only to the existing local tracker action.
+- California DROP flow uses the official user-facing mechanism; no private/undocumented API calls occur.
+- An early user-reported status check does not postpone the initial 90-day check.
+- The 45-day / 30-day processing-cycle transition is tested on both sides of 1 January 2027.
+- The overview classifies awaiting-submission, initial-window, upcoming, due-today and overdue entries, sorts actionable rows first, and caps the tracker view at 100 entries.
+- Duplicate IDs, malformed chronology, future user-entered dates and orphan status-check dates are rejected without replacing encrypted tracker data.
+- Overview text never renders the local record reference, DROP ID, identity fields or broker outcome; selecting a row reconnects only to the existing local tracker action.
 - User clears request history; local receipts and cached text are actually removed per documented policy.
 
 ## 7. Privacy regression tests
