@@ -1,7 +1,7 @@
 # PrivaCage Research Library
 
 **Research baseline:** 25 October 2026  
-**Most recent source review:** 14 November 2026 (PrivacySentry assessment)  
+**Most recent source review:** 1 December 2026 (California DROP follow-up rules)  
 **Purpose:** turn the PrivaCage concept into a technically honest, evidence-backed privacy roadmap.
 
 This library is deliberately not a claim that every described capability is already implemented. It separates platform facts, engineering conclusions, candidate features, and unresolved questions. Each research note should be reviewed when operating-system behavior, law, or source material changes.
