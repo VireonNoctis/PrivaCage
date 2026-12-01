@@ -664,3 +664,16 @@ Section 7021(a) requires confirmation of receipt for delete, correct and know re
 https://cppa.ca.gov/regulations/pdf/ccpa_statute_eff_20260101.pdf
 
 Sections 7026(f) and 7027(g) require sale/sharing opt-out and right-to-limit requests to be honored as soon as feasibly possible and no later than 15 business days after receipt. Sections 7026(d) and 7027(e) state that a verifiable consumer request is not required for these request types; a business may request information necessary to direct the request. Checked 28 November 2026.
+
+
+<a id="s85"></a>
+### S85 — California Privacy Protection Agency: How DROP works
+https://privacy.ca.gov/drop/how-DROP-works/
+
+Consumer guidance says data brokers may take up to 90 days to report initial processing, explains the user-visible DROP status categories, and states that after initial processing brokers must re-check and delete newly matching data at least every 45 days. It warns consumers not to share the eight-digit DROP ID. Checked 1 December 2026.
+
+<a id="s86"></a>
+### S86 — California Privacy Protection Agency: DROP for data brokers
+https://privacy.ca.gov/drop-for-data-brokers/
+
+CalPrivacy states that brokers must process DROP requests at least every 45 days beginning 1 August 2026, and that AB 883 changes this requirement to at least every 30 days effective 1 January 2027. The 30-day rule is a broker-side processing requirement, not a consumer resubmission deadline. Checked 1 December 2026.
