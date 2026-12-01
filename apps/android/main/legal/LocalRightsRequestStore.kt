@@ -21,6 +21,8 @@ internal data class StoredRightsRequest(
     val standardResponseDueOn: LocalDate?,
     val extendedResponseDueOn: LocalDate?,
     val acknowledgementReminderOn: LocalDate?,
+    val dropSubmittedOn: LocalDate? = null,
+    val dropLastStatusCheckedOn: LocalDate? = null,
     val extensionNoticeRecorded: Boolean,
     val status: RightsRequestStatus,
     val officialGuidanceUrl: String
@@ -32,6 +34,15 @@ internal data class StoredRightsRequest(
         append(" · Prepared ").append(preparedOn)
         acknowledgementReminderOn?.let { append(" · Receipt-confirmation planning date ").append(it) }
         standardResponseDueOn?.let { append(" · Response planning date ").append(it) }
+        if (jurisdiction == RightsJurisdiction.CALIFORNIA_DROP) {
+            dropSubmittedOn?.let { submitted ->
+                val plan = CaliforniaDropFollowUpPlanner.plan(submitted, dropLastStatusCheckedOn)
+                append("\nDROP submission date (user-reported): ").append(submitted)
+                dropLastStatusCheckedOn?.let { append("\nLast status check (user-reported): ").append(it) }
+                append("\nSuggested next status check: ").append(plan.nextSuggestedCheckOn)
+                if (plan.isCheckRecommended) append(" · status check recommended")
+            }
+        }
     }
 }
 
@@ -51,6 +62,12 @@ internal object LocalRightsRequestStore {
     private const val MAX_CONTROLLER_LENGTH = 256
     private const val MAX_STORE_BYTES = 512 * 1024
     private const val LEGACY_DROP_GUIDANCE_URL = "https://cppa.ca.gov/data_brokers/"
+    private val submittedStatuses = setOf(
+        RightsRequestStatus.SUBMITTED,
+        RightsRequestStatus.ACKNOWLEDGED,
+        RightsRequestStatus.RESPONSE_RECEIVED,
+        RightsRequestStatus.OUTCOME_REPORTED
+    )
 
     fun list(context: Context): List<StoredRightsRequest> {
         val raw = AndroidSensitivePreferenceVault.read(
@@ -162,6 +179,64 @@ internal object LocalRightsRequestStore {
         return updated
     }
 
+    fun recordDropSubmissionDate(
+        context: Context,
+        id: String,
+        submittedOn: LocalDate,
+        today: LocalDate = LocalDate.now()
+    ): StoredRightsRequest {
+        val current = list(context)
+        val index = current.indexOfFirst { it.id == id }
+        require(index >= 0) { "The selected rights-request record no longer exists." }
+        val existing = current[index]
+        require(existing.jurisdiction == RightsJurisdiction.CALIFORNIA_DROP) {
+            "A DROP submission date can be recorded only for a California DROP checklist."
+        }
+        require(existing.status in submittedStatuses) {
+            "Mark the DROP checklist as submitted only after you have submitted it yourself."
+        }
+        require(!submittedOn.isBefore(existing.preparedOn)) {
+            "The DROP submission date cannot be earlier than the prepared checklist."
+        }
+        CaliforniaDropFollowUpPlanner.requireSubmissionDateNotInFuture(submittedOn, today)
+        val lastCheck = existing.dropLastStatusCheckedOn?.takeIf { !it.isBefore(submittedOn) }
+        val updated = existing.copy(
+            dropSubmittedOn = submittedOn,
+            dropLastStatusCheckedOn = lastCheck
+        )
+        save(context, current.toMutableList().apply { set(index, updated) })
+        return updated
+    }
+
+    fun recordDropStatusCheckedDate(
+        context: Context,
+        id: String,
+        checkedOn: LocalDate,
+        today: LocalDate = LocalDate.now()
+    ): StoredRightsRequest {
+        val current = list(context)
+        val index = current.indexOfFirst { it.id == id }
+        require(index >= 0) { "The selected rights-request record no longer exists." }
+        val existing = current[index]
+        require(existing.jurisdiction == RightsJurisdiction.CALIFORNIA_DROP) {
+            "A DROP status-check date can be recorded only for a California DROP checklist."
+        }
+        require(existing.status in submittedStatuses) {
+            "A status check can be recorded only after the user-reported submission step."
+        }
+        val submittedOn = existing.dropSubmittedOn
+            ?: throw IllegalArgumentException("Record the user-reported DROP submission date first.")
+        require(!checkedOn.isBefore(submittedOn)) {
+            "The DROP status-check date cannot be earlier than the submission date."
+        }
+        require(!checkedOn.isAfter(today)) {
+            "The DROP status-check date cannot be in the future."
+        }
+        val updated = existing.copy(dropLastStatusCheckedOn = checkedOn)
+        save(context, current.toMutableList().apply { set(index, updated) })
+        return updated
+    }
+
     fun delete(context: Context, id: String) {
         val current = list(context)
         require(current.any { it.id == id }) { "The selected rights-request record no longer exists." }
@@ -227,6 +302,8 @@ internal object LocalRightsRequestStore {
                 .put("standard_due_on", record.standardResponseDueOn?.toString() ?: JSONObject.NULL)
                 .put("extended_due_on", record.extendedResponseDueOn?.toString() ?: JSONObject.NULL)
                 .put("acknowledgement_due_on", record.acknowledgementReminderOn?.toString() ?: JSONObject.NULL)
+                .put("drop_submitted_on", record.dropSubmittedOn?.toString() ?: JSONObject.NULL)
+                .put("drop_last_status_checked_on", record.dropLastStatusCheckedOn?.toString() ?: JSONObject.NULL)
                 .put("extension_notice_recorded", record.extensionNoticeRecorded)
                 .put("status", record.status.name)
                 .put("official_guidance_url", record.officialGuidanceUrl))
@@ -259,11 +336,12 @@ internal object LocalRightsRequestStore {
         return try {
             val expectedKeys = setOf(
                 "id", "jurisdiction", "right", "controller_name", "prepared_on", "received_on",
-                "standard_due_on", "extended_due_on", "acknowledgement_due_on", "extension_notice_recorded",
-                "status", "official_guidance_url"
+                "standard_due_on", "extended_due_on", "acknowledgement_due_on", "drop_submitted_on",
+                "drop_last_status_checked_on", "extension_notice_recorded", "status", "official_guidance_url"
             )
             val legacyNullableKeys = setOf(
-                "controller_name", "received_on", "standard_due_on", "extended_due_on", "acknowledgement_due_on"
+                "controller_name", "received_on", "standard_due_on", "extended_due_on",
+                "acknowledgement_due_on", "drop_submitted_on", "drop_last_status_checked_on"
             )
             val actualKeys = item.keys().asSequence().toSet()
             require(
@@ -328,6 +406,8 @@ internal object LocalRightsRequestStore {
             val standardDueOn = optionalDate("standard_due_on")
             val extendedDueOn = optionalDate("extended_due_on")
             val acknowledgementDueOn = optionalDate("acknowledgement_due_on")
+            val dropSubmittedOn = optionalDate("drop_submitted_on")
+            val dropLastStatusCheckedOn = optionalDate("drop_last_status_checked_on")
             val hasAcknowledgementDueField = item.has("acknowledgement_due_on")
             val extensionNoticeRecorded = item.opt("extension_notice_recorded") as? Boolean
                 ?: throw IllegalArgumentException("Local tracker extension flag must be a boolean.")
@@ -357,7 +437,24 @@ internal object LocalRightsRequestStore {
                 require(standardDueOn == null && extendedDueOn == null && acknowledgementDueOn == null) {
                     "The DROP checklist must not contain an individual response deadline."
                 }
-            } else if (receivedOn != null) {
+                require(dropSubmittedOn == null || status in submittedStatuses) {
+                    "A DROP submission date requires a user-reported submitted or later state."
+                }
+                require(dropSubmittedOn == null || !dropSubmittedOn.isBefore(preparedOn)) {
+                    "The DROP submission date cannot precede the prepared checklist."
+                }
+                require(
+                    dropLastStatusCheckedOn == null ||
+                        (dropSubmittedOn != null && !dropLastStatusCheckedOn.isBefore(dropSubmittedOn))
+                ) {
+                    "A DROP status-check date requires and cannot precede the submission date."
+                }
+            } else {
+                require(dropSubmittedOn == null && dropLastStatusCheckedOn == null) {
+                    "DROP follow-up dates cannot be attached to a direct controller request."
+                }
+            }
+            if (jurisdiction != RightsJurisdiction.CALIFORNIA_DROP && receivedOn != null) {
                 val expected = PrivacyRightsRequestBuilder.calculatePlanningDates(
                     jurisdiction = jurisdiction,
                     right = right,
@@ -418,8 +515,20 @@ internal object LocalRightsRequestStore {
             }
 
             StoredRightsRequest(
-                id, jurisdiction, right, controller, preparedOn, receivedOn, normalizedStandardDueOn,
-                normalizedExtendedDueOn, normalizedAcknowledgementDueOn, extensionNoticeRecorded, status, guidanceUrl
+                id = id,
+                jurisdiction = jurisdiction,
+                right = right,
+                controllerName = controller,
+                preparedOn = preparedOn,
+                receivedOn = receivedOn,
+                standardResponseDueOn = normalizedStandardDueOn,
+                extendedResponseDueOn = normalizedExtendedDueOn,
+                acknowledgementReminderOn = normalizedAcknowledgementDueOn,
+                dropSubmittedOn = dropSubmittedOn,
+                dropLastStatusCheckedOn = dropLastStatusCheckedOn,
+                extensionNoticeRecorded = extensionNoticeRecorded,
+                status = status,
+                officialGuidanceUrl = guidanceUrl
             )
         } catch (exception: Exception) {
             throw IllegalStateException("The local rights-request tracker contains a malformed record; existing data was not overwritten.", exception)
