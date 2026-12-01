@@ -34,7 +34,7 @@ PrivaCage is **not** an anonymity product or a universal monitoring agent. Ordin
 
 ## Project status
 
-Features do not all have the same maturity. A coded path is not the same as a tested device behavior.
+Features do not all have the same maturity. A coded path is not the same as a tested device behavior. The [requirements and integration matrix](docs/roadmap/requirements-matrix.md) tracks dependencies, end-to-end evidence and external gates across the full product.
 
 | Area | Current status | What that means |
 |---|---|---|
