@@ -5,7 +5,7 @@ This file preserves the broad product requirements and long-term direction for P
 
 > **Scope rule:** stock Android and iOS apps cannot universally inspect other apps' system calls, defeat encrypted DNS/tunnels, or force-disable privileged OS services. Root/system builds, managed-device APIs, custom operating systems, and approved iOS NetworkExtension entitlements are separate product tiers. A control that depends on unavailable authority stays clearly marked as blocked or platform-specific; it must never simulate success. The living [requirements and integration matrix](docs/roadmap/requirements-matrix.md) records every feature, dependency, acceptance path and external gate.
 
-## Current implementation status (30 November 2026)
+## Current implementation status (1 December 2026)
 
 | Target capability | Current state | What is real today |
 |---|---|---|
