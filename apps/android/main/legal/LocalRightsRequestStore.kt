@@ -48,8 +48,8 @@ internal data class StoredRightsRequest(
 /**
  * Stores only request-tracker metadata in an AES-GCM encrypted app-private preference.
  * It deliberately never stores draft message text, a user's name/email, identity documents,
- * or submission receipts. A status is user-reported workflow state, not proof that a controller
- * received or complied.
+ * DROP IDs, broker-level results, or submission receipts. DROP follow-up fields are user-reported
+ * dates only. A status is workflow metadata, not proof that a controller received or complied.
  */
 internal object LocalRightsRequestStore {
     private const val PREFERENCES = "org.privacage.rights.tracker"
@@ -428,6 +428,9 @@ internal object LocalRightsRequestStore {
             var normalizedExtendedDueOn = extendedDueOn
             var normalizedAcknowledgementDueOn = acknowledgementDueOn
             if (jurisdiction == RightsJurisdiction.CALIFORNIA_DROP) {
+                require(receivedOn == null && !extensionNoticeRecorded) {
+                    "California DROP does not use an individual controller receipt date or extension notice."
+                }
                 require(standardDueOn == null && extendedDueOn == null && acknowledgementDueOn == null) {
                     "The DROP checklist must not contain an individual response deadline."
                 }
