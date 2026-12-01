@@ -12,6 +12,7 @@ import java.time.LocalDate
  * Sources checked 1 December 2026:
  * - https://privacy.ca.gov/drop/how-DROP-works/
  * - https://privacy.ca.gov/drop-for-data-brokers/
+ * - https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260AB883
  */
 internal enum class CaliforniaDropFollowUpState {
     WAITING_FOR_INITIAL_STATUS,
@@ -74,8 +75,12 @@ internal object CaliforniaDropFollowUpPlanner {
         }
 
         val initialCheck = submittedOn.plusDays(INITIAL_STATUS_WINDOW_DAYS.toLong())
-        val recurringCheck = lastStatusCheckedOn?.let(::nextProcessingReviewDate)
-        val nextCheck = recurringCheck?.let { maxOf(initialCheck, it) } ?: initialCheck
+        // A check made before the initial reporting window does not restart the broker cycle.
+        // The recurring cadence begins only after the initial status window has elapsed.
+        val recurringCheck = lastStatusCheckedOn
+            ?.takeIf { !it.isBefore(initialCheck) }
+            ?.let(::nextProcessingReviewDate)
+        val nextCheck = recurringCheck ?: initialCheck
         val state = when {
             today.isBefore(initialCheck) && lastStatusCheckedOn == null ->
                 CaliforniaDropFollowUpState.WAITING_FOR_INITIAL_STATUS
@@ -118,7 +123,7 @@ internal object CaliforniaDropFollowUpPresenter {
                     .append(plan.nextSuggestedCheckOn).append(".")
             }
             CaliforniaDropFollowUpState.WAITING_FOR_RECHECK -> {
-                append("Next suggested status check: ").append(plan.nextSuggestedCheckOn).append(".")
+                append("Suggested next status check: ").append(plan.nextSuggestedCheckOn).append(".")
                 plan.lastStatusCheckedOn?.let {
                     append(" Last check recorded by you: ").append(it).append(".")
                 }
