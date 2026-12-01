@@ -196,6 +196,33 @@ class LocalDnsEventHistoryTest {
     }
 
     @Test
+    fun decodedEventsPreserveStoredRuleDigestAndReasonCodeForTechnicalPresentation() {
+        val digest = "a".repeat(64)
+        val ruleId = "dns-rule-sha256:" + digest
+        val encoded = """[{"timestamp":"2026-12-01T08:00:00Z","domain":"example.org","action":"BLOCKED","socket_owner":"Unknown","rule_id":"dns-rule-sha256:${digest}","reason_code":""},{"timestamp":"2026-12-01T08:01:00Z","domain":"","action":"DROPPED","socket_owner":"Unknown","rule_id":"","reason_code":"UPSTREAM_FAILURE"}]"""
+
+        val decoded = LocalDnsEventHistory.decodeObservedEvents(encoded)
+
+        assertTrue(decoded != null)
+        assertEquals(ruleId, decoded!!.first().ruleId)
+        assertEquals(null, decoded.first().reasonCode)
+        assertEquals(null, decoded.last().ruleId)
+        assertEquals(LocalDnsEventHistory.ReasonCode.UPSTREAM_FAILURE, decoded.last().reasonCode)
+    }
+
+    @Test
+    fun decodedLegacyEventsRemainReadableWithoutInventedTechnicalMetadata() {
+        val encoded = """[{"timestamp":"2026-12-01T08:00:00Z","domain":"example.org","action":"ALLOW","socket_owner":"Unknown"}]"""
+
+        val decoded = LocalDnsEventHistory.decodeObservedEvents(encoded)
+
+        assertTrue(decoded != null)
+        assertEquals(LocalDnsEventHistory.EventType.FORWARDED, decoded!!.single().action)
+        assertEquals(null, decoded.single().ruleId)
+        assertEquals(null, decoded.single().reasonCode)
+    }
+
+    @Test
     fun keepsLegacyAllowAndBlockEventsReadableAlongsideTypedEvents() {
         val legacy = event("2026-10-26T10:00:00Z", "legacy.example")
         val typed = typedEvent("DROPPED", "", "", "PACKET_REJECTED")

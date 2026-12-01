@@ -728,24 +728,67 @@ class MainActivity : Activity() {
         }
         root.addView(dnsDiagnosticText, matchWidth())
 
+        var latestDnsEventHistory: List<LocalDnsObservedEvent>? = null
+        var dnsEventLogMode = DnsEventLogMode.NORMAL
+        val dnsEventHistoryText = TextView(this).apply {
+            textSize = 12f
+            setPadding(0, dp(8), 0, dp(8))
+            text = "No local DNS history is loaded. Refresh to validate and display retained events."
+        }
+        fun currentDnsHistoryCatalog(): List<TrackerSignature>? =
+            if (trackerCatalogLoadComplete && trackerCatalogLoadFailure == null) {
+                apkTrackerCatalog.toList()
+            } else {
+                null
+            }
+        fun renderDnsEventHistory(events: List<LocalDnsObservedEvent>): String =
+            DnsEventLogFormatter.render(events, dnsEventLogMode, currentDnsHistoryCatalog())
+        val dnsEventHistoryModeButton = Button(this).apply {
+            text = "Switch to CS mode"
+            setOnClickListener {
+                dnsEventLogMode = if (dnsEventLogMode == DnsEventLogMode.NORMAL) {
+                    DnsEventLogMode.CS
+                } else {
+                    DnsEventLogMode.NORMAL
+                }
+                text = if (dnsEventLogMode == DnsEventLogMode.NORMAL) {
+                    "Switch to CS mode"
+                } else {
+                    "Switch to Normal mode"
+                }
+                dnsEventHistoryText.text = when {
+                    !prefs.getBoolean(LocalDnsEventHistory.KEY_ENABLED, false) ->
+                        "DNS event history is disabled. Saved entries are not displayed while recording is off."
+                    latestDnsEventHistory == null ->
+                        "No validated DNS history is loaded. Refresh to read the same retained records in this mode."
+                    else -> renderDnsEventHistory(latestDnsEventHistory.orEmpty())
+                }
+            }
+        }
         root.addView(CheckBox(this).apply {
             text = "Enable local DNS event history (saves queried hostnames and best-effort socket-owner labels on this device)"
             isChecked = prefs.getBoolean(LocalDnsEventHistory.KEY_ENABLED, false)
             setOnCheckedChangeListener { _, checked ->
                 prefs.edit().putBoolean(LocalDnsEventHistory.KEY_ENABLED, checked).apply()
+                latestDnsEventHistory = null
                 if (!checked) {
+                    dnsEventHistoryText.text =
+                        "DNS event history is disabled. Saved entries are not displayed while recording is off."
                     statusText.text = "DNS event recording disabled. Existing local history remains until you clear it."
                 } else {
+                    dnsEventHistoryText.text =
+                        "DNS event history enabled. Refresh to validate and load the retained local records."
                     statusText.text = "Local DNS event recording enabled. History is stored on this device and is not uploaded."
                 }
             }
         }, matchWidth())
-        val dnsEventHistoryText = TextView(this).apply {
-            textSize = 12f
-            setPadding(0, dp(8), 0, dp(8))
-            text = "Checking local DNS history integrity..."
-        }
         root.addView(dnsEventHistoryText, matchWidth())
+        root.addView(dnsEventHistoryModeButton, matchWidth())
+        root.addView(TextView(this).apply {
+            text = "Normal and CS modes render the same retained records. Switching modes changes presentation only; it does not collect, store, upload or request additional data."
+            textSize = 12f
+            setPadding(0, 0, 0, dp(6))
+        }, matchWidth())
         root.addView(TextView(this).apply {
             text = "History stays on this device, is capped at 100 events, and expires entries older than the selected retention when PrivaCage opens or accesses history. No background task runs solely for cleanup. Catalogue matches are leads, not proof of personal-data collection; no match is not a safety verdict."
             textSize = 12f
@@ -959,22 +1002,30 @@ class MainActivity : Activity() {
                     dnsRetentionButton.text = "Change DNS history retention (" + LocalDnsEventHistory.retentionLabel(days) + ")"
                     dnsEventHistoryText.text = "Applying retention and validating encrypted history..."
                     val historyEnabled = prefs.getBoolean(LocalDnsEventHistory.KEY_ENABLED, false)
-                    val catalog = if (trackerCatalogLoadComplete && trackerCatalogLoadFailure == null) apkTrackerCatalog else null
                     dialog.dismiss()
                     Thread({
                         val historyValid = LocalDnsEventHistory.pruneExpired(this@MainActivity)
-                        val historyText = when {
+                        val historyEvents = if (historyValid && historyEnabled) {
+                            LocalDnsEventHistory.readObservedEvents(this@MainActivity)
+                        } else {
+                            null
+                        }
+                        val historyMessage = when {
                             !historyValid ->
                                 "Retention updated, but encrypted DNS history could not be validated or decrypted. Existing data was preserved; clear it only if you intend to discard it."
-                            historyEnabled ->
-                                LocalDnsEventHistory.read(this@MainActivity, catalog = catalog)
-                                    .joinToString("\n\n").ifBlank { "No DNS events recorded yet." }
-                            else ->
+                            !historyEnabled ->
                                 "Retention updated to " + LocalDnsEventHistory.retentionLabel(days) +
                                     ". Recording is disabled; saved entries are not displayed while recording is off."
+                            historyEvents == null ->
+                                "Encrypted DNS history could not be decoded. Existing data was preserved; review or clear it only if you intend to discard it."
+                            else -> null
                         }
                         runOnUiThread {
-                            if (!isFinishing && !isDestroyed) dnsEventHistoryText.text = historyText
+                            if (!isFinishing && !isDestroyed) {
+                                latestDnsEventHistory = historyEvents
+                                dnsEventHistoryText.text = historyEvents?.let(::renderDnsEventHistory)
+                                    ?: historyMessage.orEmpty()
+                            }
                         }
                     }, "PrivaCage-DNS-history-retention").start()
                 }
@@ -987,21 +1038,29 @@ class MainActivity : Activity() {
             text = "Refresh local DNS event history"
             setOnClickListener {
                 val historyEnabled = prefs.getBoolean(LocalDnsEventHistory.KEY_ENABLED, false)
-                val catalog = if (trackerCatalogLoadComplete && trackerCatalogLoadFailure == null) apkTrackerCatalog else null
                 dnsEventHistoryText.text = "Validating encrypted DNS history..."
                 Thread({
                     val historyValid = LocalDnsEventHistory.pruneExpired(this@MainActivity)
-                    val historyText = when {
+                    val historyEvents = if (historyValid && historyEnabled) {
+                        LocalDnsEventHistory.readObservedEvents(this@MainActivity)
+                    } else {
+                        null
+                    }
+                    val historyMessage = when {
                         !historyValid ->
                             "DNS history is unreadable, cannot be decrypted, or contains invalid records. Saved data was preserved; clear it only if you intend to discard it."
                         !historyEnabled ->
                             "DNS event history is disabled. Existing entries are not displayed while recording is off."
-                        else ->
-                            LocalDnsEventHistory.read(this@MainActivity, catalog = catalog)
-                                .joinToString("\n\n").ifBlank { "No DNS events recorded yet." }
+                        historyEvents == null ->
+                            "DNS history could not be decoded. Existing data was preserved; review or clear it only if you intend to discard it."
+                        else -> null
                     }
                     runOnUiThread {
-                        if (!isFinishing && !isDestroyed) dnsEventHistoryText.text = historyText
+                        if (!isFinishing && !isDestroyed) {
+                            latestDnsEventHistory = historyEvents
+                            dnsEventHistoryText.text = historyEvents?.let(::renderDnsEventHistory)
+                                ?: historyMessage.orEmpty()
+                        }
                     }
                 }, "PrivaCage-DNS-history-refresh").start()
             }
@@ -1019,10 +1078,13 @@ class MainActivity : Activity() {
                             val cleared = LocalDnsEventHistory.clear(this@MainActivity)
                             runOnUiThread {
                                 if (!isFinishing && !isDestroyed) {
-                                    dnsEventHistoryText.text = if (cleared) {
-                                        "Local DNS event history cleared."
+                                    if (cleared) {
+                                        latestDnsEventHistory = emptyList()
+                                        dnsEventHistoryText.text = renderDnsEventHistory(emptyList())
                                     } else {
-                                        "Could not confirm deletion of local DNS history. Existing data may remain; try again."
+                                        latestDnsEventHistory = null
+                                        dnsEventHistoryText.text =
+                                            "Could not confirm deletion of local DNS history. Existing data may remain; try again."
                                     }
                                 }
                             }

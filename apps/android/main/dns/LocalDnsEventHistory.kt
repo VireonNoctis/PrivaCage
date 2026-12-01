@@ -32,7 +32,9 @@ import javax.crypto.SecretKey
 internal data class LocalDnsObservedEvent(
     val timestamp: Instant,
     val hostname: String,
-    val action: LocalDnsEventHistory.EventType
+    val action: LocalDnsEventHistory.EventType,
+    val ruleId: String? = null,
+    val reasonCode: LocalDnsEventHistory.ReasonCode? = null
 )
 
 internal object LocalDnsEventHistory {
@@ -425,10 +427,17 @@ internal object LocalDnsEventHistory {
             } catch (_: DateTimeParseException) {
                 return null
             }
+            val ruleId = event.optString("rule_id").takeIf { it.isNotEmpty() }
+            val reasonCodeName = event.optString("reason_code")
+            val reasonCode = reasonCodeName.takeIf { it.isNotEmpty() }?.let { value ->
+                ReasonCode.values().firstOrNull { it.name == value } ?: return null
+            }
             decoded += LocalDnsObservedEvent(
                 timestamp = timestamp,
                 hostname = event.optString("domain"),
-                action = action
+                action = action,
+                ruleId = ruleId,
+                reasonCode = reasonCode
             )
         }
         return decoded
