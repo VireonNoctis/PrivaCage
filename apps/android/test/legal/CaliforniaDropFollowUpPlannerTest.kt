@@ -169,9 +169,8 @@ class CaliforniaDropFollowUpPlannerTest {
     @Test
     fun rejectsAUserReportedSubmissionDateInTheFuture() {
         assertFailsWith<IllegalArgumentException> {
-            CaliforniaDropFollowUpPlanner.plan(
+            CaliforniaDropFollowUpPlanner.requireSubmissionDateNotInFuture(
                 submittedOn = LocalDate.parse("2026-12-02"),
-                lastStatusCheckedOn = null,
                 today = LocalDate.parse("2026-12-01")
             )
         }
