@@ -29,7 +29,7 @@ internal data class StoredRightsRequest(
     val status: RightsRequestStatus,
     val officialGuidanceUrl: String
 ) {
-    fun displayLabel(): String = buildString {
+    fun displayLabel(today: LocalDate = LocalDate.now()): String = buildString {
         append(jurisdiction.label).append(" — ").append(right.label)
         if (!controllerName.isNullOrBlank()) append(" — ").append(controllerName)
         append("\nStatus: ").append(status.name.replace('_', ' '))
@@ -38,7 +38,7 @@ internal data class StoredRightsRequest(
         standardResponseDueOn?.let { append(" · Response planning date ").append(it) }
         if (jurisdiction == RightsJurisdiction.CALIFORNIA_DROP) {
             dropSubmittedOn?.let { submitted ->
-                val plan = CaliforniaDropFollowUpPlanner.plan(submitted, dropLastStatusCheckedOn)
+                val plan = CaliforniaDropFollowUpPlanner.plan(submitted, dropLastStatusCheckedOn, today)
                 append("\n").append(CaliforniaDropFollowUpPresenter.summary(plan))
             }
         }
