@@ -30,6 +30,7 @@ import org.json.JSONObject
 import org.privacage.audit.AuditExportRequest
 import org.privacage.audit.AuditExportResult
 import org.privacage.audit.LocalAuditExporter
+import org.privacage.rights.CaliforniaDropFollowUpPlanner
 import org.privacage.rights.PrivacyRight
 import org.privacage.rights.PrivacyRightsRequestBuilder
 import org.privacage.rights.RightsJurisdiction
@@ -47,6 +48,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import java.time.LocalDate
+import java.time.ZoneId
 import java.security.MessageDigest
 import java.util.concurrent.Executor
 
@@ -1087,7 +1089,7 @@ class MainActivity : Activity() {
             setPadding(0, dp(20), 0, dp(4))
         })
         root.addView(TextView(this).apply {
-            text = "Prepare a direct request draft or a California DROP checklist. The DROP link opens the official consumer service; PrivaCage never submits requests. The tracker stores only controller/jurisdiction/status/deadline metadata—never the draft message, your contact details or identity documents."
+            text = "Prepare a direct request draft or a California DROP checklist. The DROP link opens the official consumer service; PrivaCage never submits requests. The tracker stores only controller/jurisdiction/status/deadline metadata and user-reported DROP dates. It never stores the DROP ID, identity details, identity documents, or draft message."
             textSize = 12f
         }, matchWidth())
         val rightsControllerInput = EditText(this).apply {
@@ -3609,6 +3611,16 @@ class MainActivity : Activity() {
                     append("• ").append(record.displayLabel()).append('\n')
                 }
                 append("\nStatuses are user-reported workflow states, not independent evidence of receipt, compliance or deletion.")
+                val dueDropChecks = records.count { record ->
+                    record.dropSubmittedOn?.let { submitted ->
+                        CaliforniaDropFollowUpPlanner.plan(
+                            submitted,
+                            record.dropLastStatusCheckedOn
+                        ).isCheckRecommended
+                    } ?: false
+                }
+                append("\nDROP status checks recommended now: ").append(dueDropChecks)
+                append(". These reminders appear when you open the tracker; no notification or background job is scheduled.")
             }
         } catch (exception: Exception) {
             view.text = "Local request tracker is unreadable. Existing data was preserved; it was not reset. " +
@@ -3648,11 +3660,28 @@ class MainActivity : Activity() {
                 RightsRequestStatus.RESPONSE_RECEIVED,
                 RightsRequestStatus.OUTCOME_REPORTED
             )
+        val canRecordDropDates = record.jurisdiction == RightsJurisdiction.CALIFORNIA_DROP &&
+            record.status in setOf(
+                RightsRequestStatus.SUBMITTED,
+                RightsRequestStatus.ACKNOWLEDGED,
+                RightsRequestStatus.RESPONSE_RECEIVED,
+                RightsRequestStatus.OUTCOME_REPORTED
+            )
+        val canRecordDropStatusCheck = canRecordDropDates && record.dropSubmittedOn != null
         val actions = transitions.map { "Mark ${it.name.replace('_', ' ')} (user-reported)" } +
             (if (canRecordReceipt) listOf("Record user-reported receipt date / notice") else emptyList()) +
+            (if (canRecordDropDates) {
+                listOf(
+                    if (record.dropSubmittedOn == null) "Record user-reported DROP submission date"
+                    else "Correct user-reported DROP submission date"
+                )
+            } else emptyList()) +
+            (if (canRecordDropStatusCheck) listOf("Record date you last checked official DROP status") else emptyList()) +
             "Delete this tracker entry"
         val receiptIndex = transitions.size
-        val deleteIndex = transitions.size + if (canRecordReceipt) 1 else 0
+        val dropSubmissionIndex = receiptIndex + if (canRecordReceipt) 1 else 0
+        val dropStatusCheckIndex = dropSubmissionIndex + if (canRecordDropDates) 1 else 0
+        val deleteIndex = dropStatusCheckIndex + if (canRecordDropStatusCheck) 1 else 0
         AlertDialog.Builder(this)
             .setTitle(record.displayLabel())
             .setItems(actions.toTypedArray()) { _, index ->
@@ -3667,6 +3696,10 @@ class MainActivity : Activity() {
                         }
                     }
                     canRecordReceipt && index == receiptIndex -> chooseRightsReceiptDate(record, trackerView)
+                    canRecordDropDates && index == dropSubmissionIndex ->
+                        chooseDropFollowUpDate(record, trackerView, submissionDate = true)
+                    canRecordDropStatusCheck && index == dropStatusCheckIndex ->
+                        chooseDropFollowUpDate(record, trackerView, submissionDate = false)
                     index == deleteIndex -> {
                         AlertDialog.Builder(this)
                             .setTitle("Delete tracker entry?")
@@ -3693,6 +3726,56 @@ class MainActivity : Activity() {
             }
             .setNegativeButton("Close", null)
             .show()
+    }
+
+    private fun chooseDropFollowUpDate(
+        record: StoredRightsRequest,
+        trackerView: TextView,
+        submissionDate: Boolean
+    ) {
+        val today = LocalDate.now()
+        val initialDate = if (submissionDate) {
+            record.dropSubmittedOn ?: today
+        } else {
+            record.dropLastStatusCheckedOn ?: today
+        }
+        val dialog = DatePickerDialog(
+            this,
+            { _, year, month, day ->
+                val selected = LocalDate.of(year, month + 1, day)
+                try {
+                    val updated = if (submissionDate) {
+                        LocalRightsRequestStore.recordDropSubmissionDate(this, record.id, selected, today)
+                    } else {
+                        LocalRightsRequestStore.recordDropStatusCheckedDate(this, record.id, selected, today)
+                    }
+                    refreshRightsTrackerText(trackerView)
+                    val plan = updated.dropSubmittedOn?.let {
+                        CaliforniaDropFollowUpPlanner.plan(it, updated.dropLastStatusCheckedOn, today)
+                    }
+                    statusText.text = if (submissionDate) {
+                        "User-reported DROP submission date saved: $selected. Suggested first status check: " +
+                            plan?.nextSuggestedCheckOn + ". No DROP ID or identity details were stored."
+                    } else {
+                        "User-reported status-check date saved: $selected. Suggested next check: " +
+                            plan?.nextSuggestedCheckOn + ". This does not confirm broker deletion or compliance."
+                    }
+                } catch (exception: Exception) {
+                    statusText.text = "Could not save the DROP follow-up date: " +
+                        (exception.message ?: exception.javaClass.simpleName)
+                }
+            },
+            initialDate.year,
+            initialDate.monthValue - 1,
+            initialDate.dayOfMonth
+        )
+        dialog.datePicker.maxDate = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        val earliestDate = if (submissionDate) record.preparedOn else record.dropSubmittedOn
+        if (earliestDate != null && !earliestDate.isAfter(today)) {
+            dialog.datePicker.minDate = earliestDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        }
+        dialog.setTitle(if (submissionDate) "Date you submitted the official DROP request" else "Date you last checked DROP status")
+        dialog.show()
     }
 
     private fun chooseRightsReceiptDate(record: StoredRightsRequest, trackerView: TextView) {
