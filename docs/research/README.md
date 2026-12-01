@@ -28,7 +28,7 @@ This library is deliberately not a claim that every described capability is alre
 18. [PrivacySentry assessment](18-privacy-sentry-assessment.md) — Android build-time ASM instrumentation, coverage boundaries, toolchain compatibility and why it is not a whole-device monitor.
 19. [Sources](SOURCES.md) — annotated source register with stable links.
 
-## Evidence labels
+## Engineering completion matrix\n\nThe [requirements and integration matrix](../roadmap/requirements-matrix.md) consolidates the product vision, platform tiers, dependencies, end-to-end acceptance paths and external release gates. Keep its status labels aligned with this research library.\n\n## Evidence labels
 
 Use these labels consistently in implementation notes and UI copy:
 
