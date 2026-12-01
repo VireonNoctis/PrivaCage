@@ -287,7 +287,7 @@ class CaliforniaDropFollowUpPlannerTest {
         val summary = CaliforniaDropFollowUpPresenter.summary(plan)
 
         assertTrue(summary.contains("Last check recorded by you: 2026-11-01"))
-        assertTrue(summary.contains("Next suggested status check: 2026-12-16"))
+        assertTrue(summary.contains("Suggested next status check: 2026-12-16"))
     }
 
     @Test
