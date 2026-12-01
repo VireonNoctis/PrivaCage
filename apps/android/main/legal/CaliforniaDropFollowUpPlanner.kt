@@ -134,7 +134,7 @@ internal object CaliforniaDropFollowUpPresenter {
             }
         }
         append(" Use the official DROP profile for broker results. This is a reminder, not a ")
-            .append("consumer deadline or a request to resubmit. PrivaCage stores dates only; ")
+            .append("consumer deadline and not a request to resubmit. PrivaCage stores dates only; ")
             .append("it does not store your DROP ID or identity details.")
     }
 }
