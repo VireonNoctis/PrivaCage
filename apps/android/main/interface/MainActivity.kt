@@ -31,6 +31,7 @@ import org.privacage.audit.AuditExportRequest
 import org.privacage.audit.AuditExportResult
 import org.privacage.audit.LocalAuditExporter
 import org.privacage.rights.CaliforniaDropFollowUpPlanner
+import org.privacage.rights.CaliforniaDropFollowUpPresenter
 import org.privacage.rights.PrivacyRight
 import org.privacage.rights.PrivacyRightsRequestBuilder
 import org.privacage.rights.RightsJurisdiction
@@ -3753,12 +3754,11 @@ class MainActivity : Activity() {
                     val plan = updated.dropSubmittedOn?.let {
                         CaliforniaDropFollowUpPlanner.plan(it, updated.dropLastStatusCheckedOn, today)
                     }
+                    val summary = plan?.let(CaliforniaDropFollowUpPresenter::summary).orEmpty()
                     statusText.text = if (submissionDate) {
-                        "User-reported DROP submission date saved: $selected. Suggested first status check: " +
-                            plan?.nextSuggestedCheckOn + ". No DROP ID or identity details were stored."
+                        "User-reported DROP submission date saved. $summary"
                     } else {
-                        "User-reported status-check date saved: $selected. Suggested next check: " +
-                            plan?.nextSuggestedCheckOn + ". This does not confirm broker deletion or compliance."
+                        "User-reported status-check date saved. $summary"
                     }
                 } catch (exception: Exception) {
                     statusText.text = "Could not save the DROP follow-up date: " +
