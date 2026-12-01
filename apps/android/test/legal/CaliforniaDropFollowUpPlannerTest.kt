@@ -194,6 +194,22 @@ class CaliforniaDropFollowUpPlannerTest {
     }
 
     @Test
+    fun anEarlyStatusCheckDoesNotDelayTheInitialNinetyDayCheck() {
+        val submitted = LocalDate.parse("2026-10-01")
+        val checked = LocalDate.parse("2026-12-15")
+
+        val plan = CaliforniaDropFollowUpPlanner.plan(
+            submittedOn = submitted,
+            lastStatusCheckedOn = checked,
+            today = LocalDate.parse("2026-12-16")
+        )
+
+        assertEquals(LocalDate.parse("2026-12-30"), plan.initialStatusCheckOn)
+        assertEquals(LocalDate.parse("2026-12-30"), plan.nextSuggestedCheckOn)
+        assertEquals(CaliforniaDropFollowUpState.WAITING_FOR_RECHECK, plan.state)
+    }
+
+    @Test
     fun calendarDayIntervalsCrossMonthAndYearBoundaries() {
         val plan = CaliforniaDropFollowUpPlanner.plan(
             submittedOn = LocalDate.parse("2026-09-01"),
