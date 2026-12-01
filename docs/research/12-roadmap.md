@@ -45,7 +45,7 @@
 
 **Exit criteria:** legal review complete; calendar-month semantics tested; no automated claims of successful deletion; no automatic send during onboarding; supported routes are documented and rechecked.
 
-**Current opportunity:** user-guided California DROP workflow from the official CPPA mechanism, with no assumed undocumented API ([S23](SOURCES.md#s23), [S24](SOURCES.md#s24)).
+**Current opportunity:** user-guided California DROP workflow from the official CPPA mechanism, with no assumed undocumented API ([S23](SOURCES.md#s23), [S24](SOURCES.md#s24)). The Android PR #26 slice now includes an encrypted date-only tracker, a 90-day initial check that is not postponed by early checks, 45-day / 30-day recurring planning, and an on-demand sorted overview connected to per-entry actions. Exact-head CI and device/Keystore validation remain release gates; there is no request submission or broker-result ingestion.
 
 ### Milestone F — anomaly alerts and recommended apps
 
