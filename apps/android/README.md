@@ -184,3 +184,8 @@ The shared Go command `verify-pwned-attestation` verifies the signature and exac
 - `test/` contains matching direct feature folders. The Macrobenchmark project is rooted at `test/`, with source in `test/benchmark/`.
 - Kotlin package declarations such as `org.privacage.android` are language namespaces only; the filesystem does not mirror them.
 - There is no nested `app/` module or separate `android-core/` module.
+
+
+### California DROP follow-up reminders
+
+The Android rights tracker can record a user-reported California DROP submission date and the date the user last checked the official profile. Both dates remain inside the existing AES-256-GCM encrypted rights-request metadata envelope. Older tracker records without these optional fields remain readable and are upgraded on the next successful save. The planner suggests an initial profile check after the official up-to-90-day status window, then a 45-day reminder cadence through 31 December 2026 and a 30-day cadence from 1 January 2027, reflecting CalPrivacy's published AB 883 change. These are user reminders, not consumer deadlines or resubmission instructions. The app never stores the DROP ID, identity details, identity documents, broker outcomes or submission receipts. No notification, background worker, network request or automated submission is added; the official profile remains the source of truth. Physical-device/Keystore lifecycle validation remains pending.
