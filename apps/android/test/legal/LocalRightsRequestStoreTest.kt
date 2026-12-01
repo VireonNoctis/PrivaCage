@@ -513,4 +513,19 @@ class LocalRightsRequestStoreTest {
         assertEquals(null, decoded.acknowledgementReminderOn)
     }
 
+    @Test
+    fun rejectsIndividualReceiptDatesOnCaliforniaDropRecords() {
+        val raw = record(
+            jurisdiction = "CALIFORNIA_DROP",
+            controller = "null",
+            guidanceUrl = "https://privacy.ca.gov/drop/",
+            status = "SUBMITTED",
+            receivedOn = "2026-11-01"
+        )
+
+        assertThrows(IllegalStateException::class.java) {
+            LocalRightsRequestStore.decodeRecords("[$raw]")
+        }
+    }
+
 }
