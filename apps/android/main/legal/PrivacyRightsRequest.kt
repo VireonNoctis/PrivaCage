@@ -200,7 +200,7 @@ object PrivacyRightsRequestBuilder {
                 append("2. Review California residency eligibility for the person whose request is being made, any representative/guardian rules, and the identity-verification and data-handling notices.\n")
                 append("3. Choose what information to provide on the official service; PrivaCage does not collect or submit it.\n")
                 append("4. Keep your DROP ID private. Do not paste it into PrivaCage or share it; use the official profile to check status.\n")
-                append("5. Record only the submission date and dates you checked status in PrivaCage. Never enter your DROP ID, identity details, or identity documents here.\\n\\n")
+                append("5. Record only the submission date and dates you checked status in PrivaCage. Never enter your DROP ID, identity details, or identity documents here.\n\n")
                 append("Requested action: direct the official mechanism to process a deletion request for eligible, non-exempt data-broker information.\n")
                 append("This checklist is not a submission receipt or proof of deletion.")
             }
