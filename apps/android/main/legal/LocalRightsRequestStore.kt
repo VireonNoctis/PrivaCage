@@ -4,6 +4,7 @@ import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
 import org.privacage.rights.CaliforniaDropFollowUpPlanner
+import org.privacage.rights.CaliforniaDropFollowUpPresenter
 import org.privacage.rights.PrivacyRight
 import org.privacage.rights.RightsJurisdiction
 import org.privacage.rights.RightsResponsePlanningDates
@@ -38,10 +39,7 @@ internal data class StoredRightsRequest(
         if (jurisdiction == RightsJurisdiction.CALIFORNIA_DROP) {
             dropSubmittedOn?.let { submitted ->
                 val plan = CaliforniaDropFollowUpPlanner.plan(submitted, dropLastStatusCheckedOn)
-                append("\nDROP submission date (user-reported): ").append(submitted)
-                dropLastStatusCheckedOn?.let { append("\nLast status check (user-reported): ").append(it) }
-                append("\nSuggested next status check: ").append(plan.nextSuggestedCheckOn)
-                if (plan.isCheckRecommended) append(" · status check recommended")
+                append("\n").append(CaliforniaDropFollowUpPresenter.summary(plan))
             }
         }
     }
@@ -227,12 +225,7 @@ internal object LocalRightsRequestStore {
         }
         val submittedOn = existing.dropSubmittedOn
             ?: throw IllegalArgumentException("Record the user-reported DROP submission date first.")
-        require(!checkedOn.isBefore(submittedOn)) {
-            "The DROP status-check date cannot be earlier than the submission date."
-        }
-        require(!checkedOn.isAfter(today)) {
-            "The DROP status-check date cannot be in the future."
-        }
+        CaliforniaDropFollowUpPlanner.requireStatusCheckDate(submittedOn, checkedOn, today)
         val updated = existing.copy(dropLastStatusCheckedOn = checkedOn)
         save(context, current.toMutableList().apply { set(index, updated) })
         return updated
