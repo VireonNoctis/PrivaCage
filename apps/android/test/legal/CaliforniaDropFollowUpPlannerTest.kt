@@ -204,4 +204,88 @@ class CaliforniaDropFollowUpPlannerTest {
         assertEquals(LocalDate.parse("2027-01-31"), plan.nextSuggestedCheckOn)
         assertEquals(CaliforniaDropFollowUpState.CHECK_RECOMMENDED, plan.state)
     }
+    @Test
+    fun rejectsStatusCheckDatesInTheFuture() {
+        assertFailsWith<IllegalArgumentException> {
+            CaliforniaDropFollowUpPlanner.requireStatusCheckDate(
+                submittedOn = LocalDate.parse("2026-11-01"),
+                checkedOn = LocalDate.parse("2026-12-02"),
+                today = LocalDate.parse("2026-12-01")
+            )
+        }
+    }
+
+    @Test
+    fun acceptsStatusCheckOnSubmissionDateAndToday() {
+        val submitted = LocalDate.parse("2026-12-01")
+
+        CaliforniaDropFollowUpPlanner.requireStatusCheckDate(
+            submittedOn = submitted,
+            checkedOn = submitted,
+            today = submitted
+        )
+    }
+
+    @Test
+    fun presenterExplainsInitialWaitingStateWithoutInventingBrokerResults() {
+        val plan = CaliforniaDropFollowUpPlanner.plan(
+            submittedOn = LocalDate.parse("2026-10-01"),
+            lastStatusCheckedOn = null,
+            today = LocalDate.parse("2026-12-01")
+        )
+
+        val summary = CaliforniaDropFollowUpPresenter.summary(plan)
+
+        assertTrue(summary.contains("Initial status reporting may take up to 90 days"))
+        assertTrue(summary.contains("Suggested first check: 2026-12-30"))
+        assertTrue(summary.contains("official DROP profile"))
+        assertTrue(summary.contains("not a consumer deadline"))
+        assertTrue(summary.contains("does not store your DROP ID"))
+    }
+
+    @Test
+    fun presenterExplainsAnOverdueStatusCheckAsAUserAction() {
+        val plan = CaliforniaDropFollowUpPlanner.plan(
+            submittedOn = LocalDate.parse("2026-06-01"),
+            lastStatusCheckedOn = LocalDate.parse("2026-11-01"),
+            today = LocalDate.parse("2026-12-20")
+        )
+
+        val summary = CaliforniaDropFollowUpPresenter.summary(plan)
+
+        assertTrue(plan.isCheckRecommended)
+        assertTrue(summary.contains("A status check is recommended now"))
+        assertTrue(summary.contains("Suggested date: 2026-12-16"))
+        assertFalse(summary.contains("deletion confirmed"))
+    }
+
+    @Test
+    fun presenterRetainsTheLastUserReportedCheckDate() {
+        val checked = LocalDate.parse("2026-11-01")
+        val plan = CaliforniaDropFollowUpPlanner.plan(
+            submittedOn = LocalDate.parse("2026-06-01"),
+            lastStatusCheckedOn = checked,
+            today = LocalDate.parse("2026-12-01")
+        )
+
+        val summary = CaliforniaDropFollowUpPresenter.summary(plan)
+
+        assertTrue(summary.contains("Last check recorded by you: 2026-11-01"))
+        assertTrue(summary.contains("Next suggested status check: 2026-12-16"))
+    }
+
+    @Test
+    fun reminderPresenterNeverSuggestsResubmittingTheConsumerRequest() {
+        val plan = CaliforniaDropFollowUpPlanner.plan(
+            submittedOn = LocalDate.parse("2026-10-01"),
+            lastStatusCheckedOn = null,
+            today = LocalDate.parse("2026-12-01")
+        )
+
+        val summary = CaliforniaDropFollowUpPresenter.summary(plan)
+
+        assertTrue(summary.contains("not a request to resubmit"))
+        assertFalse(summary.contains("submit another request"))
+    }
+
 }
