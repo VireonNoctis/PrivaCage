@@ -3612,16 +3612,19 @@ class MainActivity : Activity() {
                     append("• ").append(record.displayLabel()).append('\n')
                 }
                 append("\nStatuses are user-reported workflow states, not independent evidence of receipt, compliance or deletion.")
-                val dueDropChecks = records.count { record ->
-                    record.dropSubmittedOn?.let { submitted ->
+                val dropRecords = records.filter {
+                    it.jurisdiction == RightsJurisdiction.CALIFORNIA_DROP && it.dropSubmittedOn != null
+                }
+                if (dropRecords.isNotEmpty()) {
+                    val dueDropChecks = dropRecords.count { record ->
                         CaliforniaDropFollowUpPlanner.plan(
-                            submitted,
+                            checkNotNull(record.dropSubmittedOn),
                             record.dropLastStatusCheckedOn
                         ).isCheckRecommended
-                    } ?: false
+                    }
+                    append("\nDROP status checks recommended now: ").append(dueDropChecks)
+                    append(". These reminders appear when you open the tracker; no notification or background job is scheduled.")
                 }
-                append("\nDROP status checks recommended now: ").append(dueDropChecks)
-                append(". These reminders appear when you open the tracker; no notification or background job is scheduled.")
             }
         } catch (exception: Exception) {
             view.text = "Local request tracker is unreadable. Existing data was preserved; it was not reset. " +
@@ -3769,7 +3772,8 @@ class MainActivity : Activity() {
             initialDate.monthValue - 1,
             initialDate.dayOfMonth
         )
-        dialog.datePicker.maxDate = today.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
+        dialog.datePicker.maxDate = today.plusDays(1)
+            .atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli() - 1
         val earliestDate = if (submissionDate) record.preparedOn else record.dropSubmittedOn
         if (earliestDate != null && !earliestDate.isAfter(today)) {
             dialog.datePicker.minDate = earliestDate.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli()
