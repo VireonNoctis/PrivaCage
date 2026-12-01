@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 920 300"
+     role="img"
+     aria-labelledby="drop-flow-title drop-flow-desc"
+     preserveAspectRatio="xMidYMid meet">
+  <title id="drop-flow-title">California DROP follow-up data flow</title>
+  <desc id="drop-flow-desc">User-reported submission and status-check dates are read from the encrypted local tracker, validated and classified by the reminder planner, summarized in an on-demand review queue, and shown in the Android interface. The user then opens the official California DROP profile to check broker status. PrivaCage does not submit requests or receive broker results.</desc>
+  <defs>
+    <marker id="arrow-muted" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 L7 3.5 L0 7 Z" fill="#4f5d75"/>
+    </marker>
+    <marker id="arrow-link" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 L7 3.5 L0 7 Z" fill="#2e5aa8"/>
+    </marker>
+  </defs>
+  <style>
+    .paper { fill:#f5f5f5; }
+    .ink { fill:#2d3142; }
+    .muted { fill:#4f5d75; }
+    .soft { fill:#5a6580; }
+    .rule { stroke:rgba(45,49,66,.18); }
+    .boundary { stroke:rgba(79,93,117,.65); }
+    .accent-text { fill:#bf4520; }
+    .node { fill:#f5f5f5; stroke:rgba(45,49,66,.35); stroke-width:1; }
+    .focus { fill:rgba(191,69,32,.08); stroke:#bf4520; stroke-width:1.5; }
+    .eyebrow { font:600 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.14em; }
+    .heading { font:600 15px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .body { font:12px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .small { font:10px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .arrow { fill:none; stroke:#4f5d75; stroke-width:1.4; marker-end:url(#arrow-muted); }
+    .external { fill:none; stroke:#2e5aa8; stroke-width:1.4; marker-end:url(#arrow-link); }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill:#2d3142; }
+      .ink { fill:#f5f5f5; }
+      .muted { fill:#bfc0c0; }
+      .soft { fill:#bfc0c0; }
+      .rule { stroke:rgba(245,245,245,.18); }
+      .boundary { stroke:rgba(191,192,192,.45); }
+      .accent-text { fill:#f08a59; }
+      .node { fill:#393e53; stroke:rgba(245,245,245,.3); }
+      .focus { fill:rgba(240,138,89,.1); stroke:#f08a59; }
+      .arrow { stroke:#bfc0c0; }
+      .external { stroke:#739fdf; }
+    }
+  </style>
+
+  <rect class="paper" width="920" height="300"/>
+  <rect x="18" y="34" width="710" height="220" rx="10"
+        fill="none" class="boundary" stroke-width="1" stroke-dasharray="5 4"/>
+  <rect x="34" y="22" width="180" height="18" rx="3" class="paper"/>
+  <text x="40" y="35" class="eyebrow muted">ON DEVICE · LOCAL ONLY</text>
+  <text x="752" y="35" class="eyebrow muted">OFFICIAL SERVICE</text>
+
+  <path class="arrow" d="M154 144 H178"/>
+  <path class="arrow" d="M324 144 H348"/>
+  <path class="arrow" d="M494 144 H518"/>
+  <path class="external" d="M664 144 H754"/>
+
+  <g aria-label="Encrypted local tracker">
+    <rect class="node" x="30" y="88" width="124" height="112" rx="7"/>
+    <text x="92" y="112" text-anchor="middle" class="eyebrow muted">01 · STORAGE</text>
+    <text x="92" y="137" text-anchor="middle" class="heading ink">Encrypted</text>
+    <text x="92" y="155" text-anchor="middle" class="heading ink">tracker</text>
+    <text x="92" y="177" text-anchor="middle" class="small soft">2 user-reported dates</text>
+    <text x="92" y="190" text-anchor="middle" class="small soft">AES-GCM · ≤100 rows</text>
+  </g>
+
+  <g aria-label="Date validation and reminder planner">
+    <rect class="node" x="178" y="88" width="146" height="112" rx="7"/>
+    <text x="251" y="112" text-anchor="middle" class="eyebrow muted">02 · DOMAIN</text>
+    <text x="251" y="137" text-anchor="middle" class="heading ink">Date planner</text>
+    <text x="251" y="158" text-anchor="middle" class="body muted">90-day first check</text>
+    <text x="251" y="177" text-anchor="middle" class="small soft">45d → 30d cycle</text>
+    <text x="251" y="190" text-anchor="middle" class="small soft">chronology validated</text>
+  </g>
+
+  <g aria-label="Categorized follow-up overview">
+    <rect class="focus" x="348" y="88" width="146" height="112" rx="7"/>
+    <text x="421" y="112" text-anchor="middle" class="eyebrow accent-text">03 · REVIEW</text>
+    <text x="421" y="137" text-anchor="middle" class="heading ink">Overview</text>
+    <text x="421" y="158" text-anchor="middle" class="body muted">waiting · upcoming</text>
+    <text x="421" y="177" text-anchor="middle" class="small muted">due today · overdue</text>
+    <text x="421" y="190" text-anchor="middle" class="small soft">IDs never rendered</text>
+  </g>
+
+  <g aria-label="Android tracker interface">
+    <rect class="node" x="518" y="88" width="146" height="112" rx="7"/>
+    <text x="591" y="112" text-anchor="middle" class="eyebrow muted">04 · ANDROID UI</text>
+    <text x="591" y="137" text-anchor="middle" class="heading ink">Review queue</text>
+    <text x="591" y="158" text-anchor="middle" class="body muted">user opens tracker</text>
+    <text x="591" y="177" text-anchor="middle" class="small soft">select → local actions</text>
+    <text x="591" y="190" text-anchor="middle" class="small soft">no background job</text>
+  </g>
+
+  <g aria-label="Official California DROP profile">
+    <rect class="node" x="754" y="88" width="142" height="112" rx="7"/>
+    <text x="825" y="112" text-anchor="middle" class="eyebrow muted">05 · USER ACTION</text>
+    <text x="825" y="137" text-anchor="middle" class="heading ink">DROP profile</text>
+    <text x="825" y="158" text-anchor="middle" class="body muted">user checks status</text>
+    <text x="825" y="177" text-anchor="middle" class="small soft">broker results stay</text>
+    <text x="825" y="190" text-anchor="middle" class="small soft">on official service</text>
+  </g>
+
+  <line x1="30" y1="226" x2="896" y2="226" class="rule" stroke-width="1"/>
+  <text x="30" y="246" class="small muted">No DROP ID · no identity documents · no broker result storage · no request submission</text>
+  <text x="896" y="246" text-anchor="end" class="small soft">PLANNING AID, NOT A LEGAL DEADLINE</text>
+</svg>
