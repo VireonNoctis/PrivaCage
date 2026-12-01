@@ -677,3 +677,10 @@ Consumer guidance says data brokers may take up to 90 days to report initial pro
 https://privacy.ca.gov/drop-for-data-brokers/
 
 CalPrivacy states that brokers must process DROP requests at least every 45 days beginning 1 August 2026, and that AB 883 changes this requirement to at least every 30 days effective 1 January 2027. The 30-day rule is a broker-side processing requirement, not a consumer resubmission deadline. Checked 1 December 2026.
+
+
+### S87 — California Legislature: AB 883, Chapter 507 (2025–2026)
+
+https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260AB883
+
+Chaptered 27 September 2026. The bill changes the data-broker DROP processing interval from at least once every 45 days to at least once every 30 days. The source states the 30-day change is effective 1 January 2027. This is a broker-side processing requirement, not a consumer resubmission deadline. Checked 1 December 2026.
