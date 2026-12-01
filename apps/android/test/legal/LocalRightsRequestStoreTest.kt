@@ -21,9 +21,12 @@ class LocalRightsRequestStoreTest {
         standardDueOn: String? = null,
         extendedDueOn: String? = null,
         acknowledgementDueOn: String? = null,
+        dropSubmittedOn: String? = null,
+        dropLastStatusCheckedOn: String? = null,
         extensionNoticeRecorded: Boolean = false,
+        status: String = "DRAFT",
         extra: String = ""
-    ): String = """{"id":"$id","jurisdiction":"$jurisdiction","right":"$right","controller_name":$controller,"prepared_on":"2026-10-27","received_on":${receivedOn?.let { "\"$it\"" } ?: "null"},"standard_due_on":${standardDueOn?.let { "\"$it\"" } ?: "null"},"extended_due_on":${extendedDueOn?.let { "\"$it\"" } ?: "null"},"acknowledgement_due_on":${acknowledgementDueOn?.let { "\"$it\"" } ?: "null"},"extension_notice_recorded":$extensionNoticeRecorded,"status":"DRAFT","official_guidance_url":"$guidanceUrl"$extra}"""
+    ): String = """{"id":"$id","jurisdiction":"$jurisdiction","right":"$right","controller_name":$controller,"prepared_on":"2026-10-27","received_on":${receivedOn?.let { "\"$it\"" } ?: "null"},"standard_due_on":${standardDueOn?.let { "\"$it\"" } ?: "null"},"extended_due_on":${extendedDueOn?.let { "\"$it\"" } ?: "null"},"acknowledgement_due_on":${acknowledgementDueOn?.let { "\"$it\"" } ?: "null"},"drop_submitted_on":${dropSubmittedOn?.let { "\"$it\"" } ?: "null"},"drop_last_status_checked_on":${dropLastStatusCheckedOn?.let { "\"$it\"" } ?: "null"},"extension_notice_recorded":$extensionNoticeRecorded,"status":"$status","official_guidance_url":"$guidanceUrl"$extra}"""
 
     @Test
     fun readsCanonicalLocalDraftMetadata() {
@@ -43,6 +46,8 @@ class LocalRightsRequestStoreTest {
             .replace(",\"standard_due_on\":null", "")
             .replace(",\"extended_due_on\":null", "")
             .replace(",\"acknowledgement_due_on\":null", "")
+            .replace(",\"drop_submitted_on\":null", "")
+            .replace(",\"drop_last_status_checked_on\":null", "")
 
         val decoded = LocalRightsRequestStore.decodeRecords("[$legacy]").single()
 
@@ -72,6 +77,8 @@ class LocalRightsRequestStoreTest {
         assertEquals(null, decoded.standardResponseDueOn)
         assertEquals(null, decoded.extendedResponseDueOn)
         assertEquals(null, decoded.acknowledgementReminderOn)
+        assertEquals(null, decoded.dropSubmittedOn)
+        assertEquals(null, decoded.dropLastStatusCheckedOn)
 
         val legacyDropRecord = dropRecord
             .replace("\"controller_name\":null,", "")
@@ -79,12 +86,16 @@ class LocalRightsRequestStoreTest {
             .replace(",\"standard_due_on\":null", "")
             .replace(",\"extended_due_on\":null", "")
             .replace(",\"acknowledgement_due_on\":null", "")
+            .replace(",\"drop_submitted_on\":null", "")
+            .replace(",\"drop_last_status_checked_on\":null", "")
         val legacyDrop = LocalRightsRequestStore.decodeRecords("[$legacyDropRecord]").single()
         assertEquals(null, legacyDrop.controllerName)
         assertEquals(null, legacyDrop.receivedOn)
         assertEquals(null, legacyDrop.standardResponseDueOn)
         assertEquals(null, legacyDrop.extendedResponseDueOn)
         assertEquals(null, legacyDrop.acknowledgementReminderOn)
+        assertEquals(null, legacyDrop.dropSubmittedOn)
+        assertEquals(null, legacyDrop.dropLastStatusCheckedOn)
 
         val roundTrip = LocalRightsRequestStore.decodeRecords(
             LocalRightsRequestStore.encodeRecords(listOf(decoded))
@@ -374,4 +385,132 @@ class LocalRightsRequestStoreTest {
         assertTrue(LocalRightsRequestStore.decodeRecords("[]").isEmpty())
         assertFalse(LocalRightsRequestStore.decodeRecords("[]").any())
     }
+    @Test
+    fun roundTripsOnlyUserReportedDropDatesAndDerivesTheNextCheckWithoutStoringAnId() {
+        val raw = record(
+            jurisdiction = "CALIFORNIA_DROP",
+            controller = "null",
+            guidanceUrl = "https://privacy.ca.gov/drop/",
+            status = "SUBMITTED",
+            dropSubmittedOn = "2026-11-01",
+            dropLastStatusCheckedOn = "2026-11-10"
+        )
+
+        val decoded = LocalRightsRequestStore.decodeRecords("[$raw]").single()
+        val encoded = LocalRightsRequestStore.encodeRecords(listOf(decoded))
+        val roundTrip = LocalRightsRequestStore.decodeRecords(encoded).single()
+        val plan = org.privacage.rights.CaliforniaDropFollowUpPlanner.plan(
+            checkNotNull(roundTrip.dropSubmittedOn),
+            roundTrip.dropLastStatusCheckedOn,
+            java.time.LocalDate.parse("2026-12-01")
+        )
+
+        assertEquals("2026-11-01", roundTrip.dropSubmittedOn.toString())
+        assertEquals("2026-11-10", roundTrip.dropLastStatusCheckedOn.toString())
+        assertEquals(decoded, roundTrip)
+        assertEquals("2027-01-30", plan.nextSuggestedCheckOn.toString())
+        assertTrue(roundTrip.displayLabel().contains("Suggested next status check"))
+        assertFalse(encoded.contains("drop_id"))
+        assertFalse(encoded.contains("email"))
+        assertFalse(encoded.contains("date_of_birth"))
+    }
+
+    @Test
+    fun legacyDropRecordsWithoutNewFollowUpFieldsRemainReadableAndUpgradeOnWrite() {
+        val legacy = record(
+            jurisdiction = "CALIFORNIA_DROP",
+            controller = "null",
+            guidanceUrl = "https://privacy.ca.gov/drop/"
+        ).replace(",\"drop_submitted_on\":null", "")
+            .replace(",\"drop_last_status_checked_on\":null", "")
+
+        val decoded = LocalRightsRequestStore.decodeRecords("[$legacy]").single()
+        val upgraded = LocalRightsRequestStore.encodeRecords(listOf(decoded))
+
+        assertEquals(null, decoded.dropSubmittedOn)
+        assertEquals(null, decoded.dropLastStatusCheckedOn)
+        assertTrue(upgraded.contains("\"drop_submitted_on\":null"))
+        assertTrue(upgraded.contains("\"drop_last_status_checked_on\":null"))
+    }
+
+    @Test
+    fun rejectsDropSubmissionDateBeforePreparationOrBeforeSubmittedState() {
+        val beforePreparation = record(
+            jurisdiction = "CALIFORNIA_DROP",
+            controller = "null",
+            guidanceUrl = "https://privacy.ca.gov/drop/",
+            status = "SUBMITTED",
+            dropSubmittedOn = "2026-10-26"
+        )
+        val notSubmitted = record(
+            jurisdiction = "CALIFORNIA_DROP",
+            controller = "null",
+            guidanceUrl = "https://privacy.ca.gov/drop/",
+            status = "REVIEWED",
+            dropSubmittedOn = "2026-11-01"
+        )
+
+        listOf(beforePreparation, notSubmitted).forEach { raw ->
+            assertThrows(IllegalStateException::class.java) {
+                LocalRightsRequestStore.decodeRecords("[$raw]")
+            }
+        }
+    }
+
+    @Test
+    fun rejectsDropStatusCheckWithoutSubmissionOrBeforeSubmission() {
+        val missingSubmission = record(
+            jurisdiction = "CALIFORNIA_DROP",
+            controller = "null",
+            guidanceUrl = "https://privacy.ca.gov/drop/",
+            status = "SUBMITTED",
+            dropLastStatusCheckedOn = "2026-11-10"
+        )
+        val earlierCheck = record(
+            jurisdiction = "CALIFORNIA_DROP",
+            controller = "null",
+            guidanceUrl = "https://privacy.ca.gov/drop/",
+            status = "SUBMITTED",
+            dropSubmittedOn = "2026-11-10",
+            dropLastStatusCheckedOn = "2026-11-09"
+        )
+
+        listOf(missingSubmission, earlierCheck).forEach { raw ->
+            assertThrows(IllegalStateException::class.java) {
+                LocalRightsRequestStore.decodeRecords("[$raw]")
+            }
+        }
+    }
+
+    @Test
+    fun rejectsDropFollowUpDatesOnDirectControllerRequests() {
+        val directRequest = record(
+            jurisdiction = "UK_GDPR",
+            status = "SUBMITTED",
+            dropSubmittedOn = "2026-11-01"
+        )
+
+        assertThrows(IllegalStateException::class.java) {
+            LocalRightsRequestStore.decodeRecords("[$directRequest]")
+        }
+    }
+
+    @Test
+    fun dropSubmissionAndStatusDatesNeverBecomeIndividualReceiptDeadlines() {
+        val raw = record(
+            jurisdiction = "CALIFORNIA_DROP",
+            controller = "null",
+            guidanceUrl = "https://privacy.ca.gov/drop/",
+            status = "SUBMITTED",
+            dropSubmittedOn = "2026-11-01",
+            dropLastStatusCheckedOn = "2026-11-10"
+        )
+        val decoded = LocalRightsRequestStore.decodeRecords("[$raw]").single()
+
+        assertEquals(null, decoded.receivedOn)
+        assertEquals(null, decoded.standardResponseDueOn)
+        assertEquals(null, decoded.extendedResponseDueOn)
+        assertEquals(null, decoded.acknowledgementReminderOn)
+    }
+
 }
