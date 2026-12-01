@@ -3,6 +3,7 @@ package org.privacage.android
 import android.content.Context
 import org.json.JSONArray
 import org.json.JSONObject
+import org.privacage.rights.CaliforniaDropFollowUpPlanner
 import org.privacage.rights.PrivacyRight
 import org.privacage.rights.RightsJurisdiction
 import org.privacage.rights.RightsResponsePlanningDates
