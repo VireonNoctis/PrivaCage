@@ -94,3 +94,10 @@ Minimum acceptance tests:
 - A known blocked host does not generate a “successful blocking” alert if the VPN was inactive.
 - Clearing a baseline actually deletes the stored summary and prevents old state from recreating alerts.
 - The user can inspect the specific observed event behind an alert.
+
+## Implementation status — 30 November 2026
+
+PR #26 now contains two narrow Android DNS-history reviews. The destination summary groups valid hostnames from forwarded queries and shows first/last retained timestamps, query counts, and bundled tracker-catalog context. The activity-change review compares adjacent six-hour windows from the same opt-in encrypted history and reports a hostname absent from the prior window or a conservative per-host query-volume increase. It requires at least five valid forwarded observations in the prior window; a volume cue additionally requires at least two prior queries, six recent queries, and a threefold increase. If the history reaches its 100-record cap, comparisons are suppressed because older baseline observations may have been evicted.
+
+This is a source-scoped DNS sample comparison, not the per-app/version baseline described above. The view excludes best-effort socket-owner labels and does not infer an initiating app, connection, data transfer, maliciousness, or first-ever observation. Persistent per-app baselines, app-version resets, user feedback, broader OS evidence, and alert lifecycle remain unimplemented. The change adds no permission, background worker, notification, network request, or separate store.
+

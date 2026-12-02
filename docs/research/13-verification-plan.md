@@ -67,7 +67,12 @@ An output is “verified cleaned” only for the specific field categories and f
 - Email send failure does not change status to submitted.
 - Duplicate sends are prevented or clearly confirmed.
 - Response says data retained under an exception; UI records response without automatically judging legality.
-- California DROP flow uses official user-facing mechanism; no private/undocumented API calls occur.
+- California DROP flow uses the official user-facing mechanism; no private/undocumented API calls occur.
+- An early user-reported status check does not postpone the initial 90-day check.
+- The 45-day / 30-day processing-cycle transition is tested on both sides of 1 January 2027.
+- The overview classifies awaiting-submission, initial-window, upcoming, due-today and overdue entries, sorts actionable rows first, and caps the tracker view at 100 entries.
+- Duplicate IDs, malformed chronology, future user-entered dates and orphan status-check dates are rejected without replacing encrypted tracker data.
+- Overview text never renders the local record reference, DROP ID, identity fields or broker outcome; selecting a row reconnects only to the existing local tracker action.
 - User clears request history; local receipts and cached text are actually removed per documented policy.
 
 ## 7. Privacy regression tests
@@ -96,3 +101,12 @@ A “hash” of a secret is not automatically safe. Test whether low-entropy val
 ## 9. Acceptance rule
 
 Every privacy claim in UI copy must map to at least one automated test, a manual verification procedure or an official API/source statement. If it cannot be verified, rephrase it as a limitation or remove it from the shipping UI. Attach test environment, OS version, tool version and result to release evidence.
+
+## Office Open XML metadata cleaning
+
+- Valid transitional DOCX, XLSX and PPTX fixtures with core, extended and custom properties; verify counts and exact package type.
+- Reopen cleaned packages and verify all three property roots contain no property elements while document XML, workbook/presentation parts, images, content types and relationships remain present and non-property entry payloads are byte-identical.
+- Reject macro-enabled, encrypted, digitally signed, strict-OOXML and unrelated ZIP archives.
+- Reject malformed XML, DOCTYPE/external entities, wrong namespaces, missing or mismatched main-document relationships, duplicate names, traversal paths, unsupported compression, corrupt CRCs, excessive entry counts, oversized entries, aggregate expansion and excessive compression ratios.
+- Verify input remains unchanged, output is separate, pre-publication failures preserve an existing destination, and the temporary archive is deleted on failure. Confirm a second ZIP/XML parse succeeds before the output is offered to the user.
+- Physical Android API 26+ XML parser compatibility, Storage Access Framework provider behavior, cancellation, low-storage behavior and Office application openability remain device/manual gates.

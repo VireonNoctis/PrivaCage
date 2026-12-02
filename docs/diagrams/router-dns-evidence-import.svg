@@ -1,0 +1,78 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 920 320"
+     role="img"
+     aria-labelledby="router-import-title router-import-desc"
+     preserveAspectRatio="xMidYMid meet">
+  <title id="router-import-title">Router DNS evidence import flow</title>
+  <desc id="router-import-desc">The user selects a router or resolver export using Android's document picker. A bounded parser validates the PrivaCage JSON Lines contract, then an in-memory review groups hostnames and compares them with the bundled indicator catalogue. The import is not persisted, uploaded, merged into phone DNS history, or authenticated as a router statement.</desc>
+  <style>
+    .paper { fill:#fff; }
+    .ink { fill:#111; }
+    .muted { fill:#555; }
+    .soft { fill:#777; }
+    .rule { stroke:#bbb; }
+    .node { fill:#fff; stroke:#777; stroke-width:1; }
+    .focus { fill:#f2f2f2; stroke:#111; stroke-width:1.5; }
+    .boundary { stroke:#777; stroke-width:1; stroke-dasharray:5 4; fill:none; }
+    .eyebrow { font:600 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.14em; }
+    .heading { font:600 15px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .body { font:12px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .small { font:10px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .arrow { fill:none; stroke:#555; stroke-width:1.4; marker-end:url(#arrow); }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill:#090909; }
+      .ink { fill:#f5f5f5; }
+      .muted { fill:#c4c4c4; }
+      .soft { fill:#999; }
+      .rule { stroke:#555; }
+      .node { fill:#111; stroke:#aaa; }
+      .focus { fill:#202020; stroke:#f5f5f5; }
+      .boundary { stroke:#777; }
+      .arrow { stroke:#bbb; }
+    }
+  </style>
+  <defs>
+    <marker id="arrow" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 L7 3.5 L0 7 Z" fill="#777"/>
+    </marker>
+  </defs>
+  <rect class="paper" width="920" height="320"/>
+  <rect class="boundary" x="18" y="34" width="884" height="226" rx="8"/>
+  <text x="34" y="24" class="eyebrow muted">USER-INITIATED · ANDROID · LOCAL ONLY</text>
+  <path class="arrow" d="M202 142 H230"/>
+  <path class="arrow" d="M426 142 H454"/>
+  <path class="arrow" d="M650 142 H678"/>
+  <g aria-label="User-selected router export">
+    <rect class="node" x="34" y="86" width="168" height="112" rx="6"/>
+    <text x="118" y="109" text-anchor="middle" class="eyebrow muted">01 · INPUT</text>
+    <text x="118" y="136" text-anchor="middle" class="heading ink">Selected file</text>
+    <text x="118" y="157" text-anchor="middle" class="body muted">ACTION_OPEN_DOCUMENT</text>
+    <text x="118" y="178" text-anchor="middle" class="small soft">one URI · no saved grant</text>
+  </g>
+  <g aria-label="Bounded JSON Lines parser">
+    <rect class="node" x="230" y="86" width="196" height="112" rx="6"/>
+    <text x="328" y="109" text-anchor="middle" class="eyebrow muted">02 · VALIDATION</text>
+    <text x="328" y="136" text-anchor="middle" class="heading ink">Strict parser</text>
+    <text x="328" y="157" text-anchor="middle" class="body muted">UTF-8 · exact schema</text>
+    <text x="328" y="178" text-anchor="middle" class="small soft">1 MiB · 5,000 events</text>
+  </g>
+  <g aria-label="In-memory evidence review">
+    <rect class="focus" x="454" y="86" width="196" height="112" rx="6"/>
+    <text x="552" y="109" text-anchor="middle" class="eyebrow muted">03 · REVIEW</text>
+    <text x="552" y="136" text-anchor="middle" class="heading ink">Evidence summary</text>
+    <text x="552" y="157" text-anchor="middle" class="body muted">hostnames · actions · dates</text>
+    <text x="552" y="178" text-anchor="middle" class="small soft">catalogue context only</text>
+  </g>
+  <g aria-label="User-controlled display">
+    <rect class="node" x="678" y="86" width="208" height="112" rx="6"/>
+    <text x="782" y="109" text-anchor="middle" class="eyebrow muted">04 · ANDROID UI</text>
+    <text x="782" y="136" text-anchor="middle" class="heading ink">Local preview</text>
+    <text x="782" y="157" text-anchor="middle" class="body muted">no persistent storage</text>
+    <text x="782" y="178" text-anchor="middle" class="small soft">no upload · no merge</text>
+  </g>
+  <line x1="34" y1="226" x2="886" y2="226" class="rule" stroke-width="1"/>
+  <text x="34" y="248" class="small muted">Source label is self-asserted · no router identity or signature verification</text>
+  <text x="886" y="248" text-anchor="end" class="small soft">DNS EVIDENCE ≠ CONNECTION PROOF</text>
+  <text x="34" y="292" class="small soft">Only the documented PrivaCage JSONL contract is accepted; vendor-native exports need a reviewed converter.</text>
+</svg>
