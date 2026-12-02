@@ -1633,6 +1633,9 @@ class MainActivity : Activity() {
 
     override fun onStop() {
         dnsActivityChangeReviewController?.cancel()
+        cancelRouterDnsEvidenceImport(
+            "Router DNS evidence import cancelled because PrivaCage left the foreground. No file was saved."
+        )
         if (vpnStateReceiverRegistered) {
             unregisterReceiver(vpnStateReceiver)
             vpnStateReceiverRegistered = false
@@ -1724,13 +1727,6 @@ class MainActivity : Activity() {
             REQUEST_SYNC_RECOVERY_IMPORT -> readSyncRecoveryBundle(resultCode, data?.data)
             REQUEST_ROUTER_DNS_EVIDENCE_IMPORT -> readRouterDnsEvidence(resultCode, data?.data)
         }
-    }
-
-    override fun onStop() {
-        cancelRouterDnsEvidenceImport(
-            "Router DNS evidence import cancelled because PrivaCage left the foreground. No file was saved."
-        )
-        super.onStop()
     }
 
     override fun onDestroy() {
