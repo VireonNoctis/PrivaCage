@@ -9,6 +9,8 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
+import java.net.URI
+import java.util.Locale
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -67,10 +69,6 @@ internal object OfficeOpenXmlMetadataScrubber {
 
     private const val CONTENT_TYPES_PATH = "[Content_Types].xml"
     private const val ROOT_RELATIONSHIPS_PATH = "_rels/.rels"
-    private const val CORE_PROPERTIES_PATH = "docProps/core.xml"
-    private const val EXTENDED_PROPERTIES_PATH = "docProps/app.xml"
-    private const val CUSTOM_PROPERTIES_PATH = "docProps/custom.xml"
-
     private const val CONTENT_TYPES_NAMESPACE =
         "http://schemas.openxmlformats.org/package/2006/content-types"
     private const val PACKAGE_RELATIONSHIPS_NAMESPACE =
@@ -83,9 +81,46 @@ internal object OfficeOpenXmlMetadataScrubber {
         "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties"
     private const val OFFICE_DOCUMENT_RELATIONSHIP =
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument"
+    private const val CORE_PROPERTIES_RELATIONSHIP =
+        "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties"
+    private const val EXTENDED_PROPERTIES_RELATIONSHIP =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties"
+    private const val CUSTOM_PROPERTIES_RELATIONSHIP =
+        "http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties"
+    private const val CORE_PROPERTIES_CONTENT_TYPE =
+        "application/vnd.openxmlformats-package.core-properties+xml"
+    private const val EXTENDED_PROPERTIES_CONTENT_TYPE =
+        "application/vnd.openxmlformats-officedocument.extended-properties+xml"
+    private const val CUSTOM_PROPERTIES_CONTENT_TYPE =
+        "application/vnd.openxmlformats-officedocument.custom-properties+xml"
+
+    private const val MAX_XML_DEPTH = 64
+    private const val MAX_XML_ELEMENTS = 8_192
+    private const val MAX_XML_ATTRIBUTES_PER_ELEMENT = 64
+    private const val MAX_XML_ATTRIBUTE_CHARS = 16_384
 
     private data class MainPart(val format: String, val path: String, val contentType: String)
-    private data class ArchiveInventory(val entries: List<ZipEntry>)
+    private data class ArchiveInventory(
+        val entries: List<ZipEntry>,
+        val entriesByPartName: Map<String, ZipEntry>
+    )
+    private enum class OfficePropertyKind { CORE, EXTENDED, CUSTOM }
+    private data class MetadataPart(val kind: OfficePropertyKind, val entry: ZipEntry)
+    private data class PackageRelationship(
+        val id: String,
+        val type: String,
+        val target: String,
+        val targetMode: String
+    )
+    private data class ContentTypeMappings(
+        val defaults: Map<String, String>,
+        val overrides: Map<String, String>
+    )
+    private data class ArchiveInspection(
+        val inventory: ArchiveInventory,
+        val metadataParts: List<MetadataPart>,
+        val report: OfficeMetadataReport
+    )
     private data class XmlChild(
         val name: String,
         val namespace: String,
@@ -159,8 +194,10 @@ internal object OfficeOpenXmlMetadataScrubber {
         maxBytes: Long = DEFAULT_MAX_INPUT_BYTES,
         parserFactory: () -> XmlPullParser = { Xml.newPullParser() }
     ): OfficeMetadataReport {
-        val before = inspectIfSupported(input, maxBytes, parserFactory)
-            ?: throw IOException("Selected file is not a supported Office Open XML document.")
+        validateFile(input, maxBytes)
+        if (!hasLocalZipSignature(input)) {
+            throw IOException("Selected file is not a supported Office Open XML document.")
+        }
         ensureDistinctFiles(input, output)
         val parent = output.absoluteFile.parentFile
             ?: throw IOException("The output file has no parent directory.")
@@ -168,12 +205,14 @@ internal object OfficeOpenXmlMetadataScrubber {
 
         val temporary = File.createTempFile(".privacage-office-", ".tmp", parent)
         try {
-            ZipFile(input).use { archive ->
-                val inventory = validateArchive(archive, input.length())
-                rejectDigitalSignatures(inventory.entries)
+            val before = ZipFile(input).use { archive ->
+                val inspection = inspectArchiveDetails(archive, input.length(), parserFactory)
+                val metadataByName = inspection.metadataParts.associateBy {
+                    partNameKey(it.entry.name)
+                }
                 ZipOutputStream(BufferedOutputStream(FileOutputStream(temporary))).use { destination ->
                     destination.setLevel(Deflater.DEFAULT_COMPRESSION)
-                    for (entry in inventory.entries) {
+                    for (entry in inspection.inventory.entries) {
                         val target = ZipEntry(entry.name).apply {
                             time = 0L
                             comment = null
@@ -191,12 +230,12 @@ internal object OfficeOpenXmlMetadataScrubber {
                             destination.closeEntry()
                             continue
                         }
-
-                        if (replacementFor(entry.name) != null) {
+                        val metadataPart = metadataByName[partNameKey(entry.name)]
+                        if (metadataPart != null) {
                             val original = readEntryBytes(archive, entry, MAX_METADATA_XML_BYTES)
                             try {
-                                val root = parsePropertyPart(entry.name, original, parserFactory)
-                                destination.write(checkNotNull(replacementFor(entry.name)))
+                                parsePropertyPart(metadataPart.kind, original, parserFactory)
+                                destination.write(replacementFor(metadataPart.kind))
                             } finally {
                                 original.fill(0)
                             }
@@ -208,6 +247,7 @@ internal object OfficeOpenXmlMetadataScrubber {
                     destination.finish()
                     destination.flush()
                 }
+                inspection.report
             }
 
             FileOutputStream(temporary, true).use { it.fd.sync() }
@@ -219,7 +259,6 @@ internal object OfficeOpenXmlMetadataScrubber {
             if (verification.format != before.format || verification.metadataEntriesRemoved != 0) {
                 throw IOException("The cleaned Office package failed its independent metadata verification.")
             }
-
             try {
                 Files.move(
                     temporary.toPath(),
@@ -233,7 +272,6 @@ internal object OfficeOpenXmlMetadataScrubber {
                     exception
                 )
             }
-
             return before.copy(
                 outputBytes = output.length(),
                 normalizedTimestampEntries = before.zipEntryCount
@@ -251,36 +289,49 @@ internal object OfficeOpenXmlMetadataScrubber {
         archive: ZipFile,
         inputBytes: Long,
         parserFactory: () -> XmlPullParser
-    ): OfficeMetadataReport {
+    ): OfficeMetadataReport = inspectArchiveDetails(archive, inputBytes, parserFactory).report
+
+    private fun inspectArchiveDetails(
+        archive: ZipFile,
+        inputBytes: Long,
+        parserFactory: () -> XmlPullParser
+    ): ArchiveInspection {
         val inventory = validateArchive(archive, inputBytes)
         rejectDigitalSignatures(inventory.entries)
-        val byName = inventory.entries.associateBy { it.name }
-
         val contentTypesBytes = readRequiredPart(
-            archive, byName, CONTENT_TYPES_PATH, MAX_CONTENT_TYPES_BYTES
+            archive, inventory.entriesByPartName, CONTENT_TYPES_PATH, MAX_CONTENT_TYPES_BYTES
         )
         val relationshipsBytes = readRequiredPart(
-            archive, byName, ROOT_RELATIONSHIPS_PATH, MAX_METADATA_XML_BYTES
+            archive, inventory.entriesByPartName, ROOT_RELATIONSHIPS_PATH, MAX_METADATA_XML_BYTES
         )
-        val contentTypes = parseXml(contentTypesBytes, CONTENT_TYPES_PATH, parserFactory)
-        val relationships = parseXml(relationshipsBytes, ROOT_RELATIONSHIPS_PATH, parserFactory)
-        contentTypesBytes.fill(0)
-        relationshipsBytes.fill(0)
-
-        val mainPart = identifyMainPart(contentTypes, relationships, byName)
-        val propertyCounts = readPropertyCounts(archive, byName, parserFactory)
-        val parsedPaths = setOf(
-            CONTENT_TYPES_PATH,
-            ROOT_RELATIONSHIPS_PATH,
-            CORE_PROPERTIES_PATH,
-            EXTENDED_PROPERTIES_PATH,
-            CUSTOM_PROPERTIES_PATH
-        )
-        for (entry in inventory.entries) {
-            if (entry.name !in parsedPaths && !entry.isDirectory) verifyEntry(archive, entry)
+        val contentTypesXml = try {
+            parseXml(contentTypesBytes, CONTENT_TYPES_PATH, parserFactory)
+        } finally {
+            contentTypesBytes.fill(0)
+        }
+        val relationshipsXml = try {
+            parseXml(relationshipsBytes, ROOT_RELATIONSHIPS_PATH, parserFactory)
+        } finally {
+            relationshipsBytes.fill(0)
         }
 
-        return OfficeMetadataReport(
+        val contentTypes = parseContentTypeMappings(contentTypesXml)
+        val relationships = parsePackageRelationships(relationshipsXml)
+        val mainPart = identifyMainPart(contentTypes, relationships, inventory.entriesByPartName)
+        val metadataParts = discoverMetadataParts(relationships, contentTypes, inventory.entriesByPartName)
+        val propertyCounts = readPropertyCounts(archive, metadataParts, parserFactory)
+        val parsedPaths = mutableSetOf(
+            partNameKey(CONTENT_TYPES_PATH),
+            partNameKey(ROOT_RELATIONSHIPS_PATH)
+        )
+        metadataParts.forEach { parsedPaths += partNameKey(it.entry.name) }
+        for (entry in inventory.entries) {
+            if (!entry.isDirectory && partNameKey(entry.name) !in parsedPaths) {
+                verifyEntry(archive, entry)
+            }
+        }
+
+        val report = OfficeMetadataReport(
             format = mainPart.format,
             inputBytes = inputBytes,
             outputBytes = inputBytes,
@@ -292,6 +343,280 @@ internal object OfficeOpenXmlMetadataScrubber {
             normalizedTimestampEntries = 0,
             warnings = warnings
         )
+        return ArchiveInspection(inventory, metadataParts, report)
+    }
+
+    private fun parseContentTypeMappings(parsed: ParsedXml): ContentTypeMappings {
+        if (parsed.rootName != "Types" || parsed.rootNamespace != CONTENT_TYPES_NAMESPACE) {
+            throw IOException("Office package content types have an unsupported XML root.")
+        }
+        val defaults = LinkedHashMap<String, String>()
+        val overrides = LinkedHashMap<String, String>()
+        for (child in parsed.children) {
+            if (child.namespace != CONTENT_TYPES_NAMESPACE) {
+                throw IOException("Office content-type declarations use an unsupported namespace.")
+            }
+            when (child.name) {
+                "Default" -> {
+                    if (child.attributes.keys != setOf("Extension", "ContentType")) {
+                        throw IOException("Office content-type default has missing or unsupported attributes.")
+                    }
+                    val extension = requiredAttribute(child, "Extension")
+                    if (extension.length > 128 ||
+                        extension.any {
+                            it !in 'a'..'z' && it !in 'A'..'Z' && it !in '0'..'9' &&
+                                it != '_' && it != '-'
+                        }
+                    ) {
+                        throw IOException("Office content-type default has an invalid file extension.")
+                    }
+                    if (defaults.put(extension.lowercase(Locale.ROOT), validatedContentType(child)) != null) {
+                        throw IOException("Office package contains duplicate content-type defaults.")
+                    }
+                }
+                "Override" -> {
+                    if (child.attributes.keys != setOf("PartName", "ContentType")) {
+                        throw IOException("Office content-type override has missing or unsupported attributes.")
+                    }
+                    val partName = requiredAttribute(child, "PartName")
+                    if (!partName.startsWith("/") || partName.startsWith("//")) {
+                        throw IOException("Office content-type override must use an absolute package part name.")
+                    }
+                    val path = partName.substring(1)
+                    validateEntryName(path)
+                    if (path.endsWith("/")) {
+                        throw IOException("Office content-type override cannot name a directory.")
+                    }
+                    if (overrides.put(partNameKey(path), validatedContentType(child)) != null) {
+                        throw IOException("Office package contains duplicate case-equivalent content-type overrides.")
+                    }
+                }
+                else -> throw IOException("Office package contains an unsupported content-type declaration.")
+            }
+        }
+        return ContentTypeMappings(defaults, overrides)
+    }
+
+    private fun validatedContentType(child: XmlChild): String {
+        val value = requiredAttribute(child, "ContentType")
+        if (value.isBlank() || value.count { it == '/' } != 1 ||
+            value.any { it.isWhitespace() || it.isISOControl() }
+        ) {
+            throw IOException("Office package contains an invalid MIME content type.")
+        }
+        return value
+    }
+
+    private fun requiredAttribute(child: XmlChild, name: String): String =
+        child.attributes[name]?.takeIf { it.isNotBlank() }
+            ?: throw IOException("Office package XML is missing the required " + name + " attribute.")
+
+    private fun contentTypeFor(path: String, mappings: ContentTypeMappings): String? {
+        mappings.overrides[partNameKey(path)]?.let { return it }
+        val fileName = path.substringAfterLast('/')
+        val separator = fileName.lastIndexOf('.')
+        if (separator <= 0 || separator == fileName.lastIndex) return null
+        return mappings.defaults[fileName.substring(separator + 1).lowercase(Locale.ROOT)]
+    }
+
+    private fun parsePackageRelationships(parsed: ParsedXml): List<PackageRelationship> {
+        if (parsed.rootName != "Relationships" ||
+            parsed.rootNamespace != PACKAGE_RELATIONSHIPS_NAMESPACE
+        ) {
+            throw IOException("Office package relationships have an unsupported XML root.")
+        }
+        val identifiers = HashSet<String>()
+        return parsed.children.map { child ->
+            if (child.name != "Relationship" || child.namespace != PACKAGE_RELATIONSHIPS_NAMESPACE) {
+                throw IOException("Office package contains an unsupported root relationship element.")
+            }
+            val allowedAttributes = setOf("Id", "Type", "Target", "TargetMode")
+            if (child.attributes.keys.any { it !in allowedAttributes } ||
+                !child.attributes.keys.containsAll(setOf("Id", "Type", "Target"))
+            ) {
+                throw IOException("Office package relationship has missing or unsupported attributes.")
+            }
+            val id = requiredAttribute(child, "Id")
+            if (id.any { it.isWhitespace() || it.isISOControl() } || !identifiers.add(id)) {
+                throw IOException("Office package relationship identifiers are invalid or duplicated.")
+            }
+            val type = requiredAttribute(child, "Type")
+            val typeUri = try {
+                URI(type)
+            } catch (exception: Exception) {
+                throw IOException("Office package relationship type is not a valid URI.", exception)
+            }
+            if (!typeUri.isAbsolute) {
+                throw IOException("Office package relationship type must be an absolute URI.")
+            }
+            val target = requiredAttribute(child, "Target")
+            try {
+                URI(target)
+            } catch (exception: Exception) {
+                throw IOException("Office package relationship target is not a valid URI reference.", exception)
+            }
+            val targetMode = child.attributes["TargetMode"].orEmpty()
+            if (targetMode !in setOf("", "Internal", "External")) {
+                throw IOException("Office package relationship has an unsupported TargetMode.")
+            }
+            PackageRelationship(id, type, target, targetMode)
+        }
+    }
+
+    private fun identifyMainPart(
+        contentTypes: ContentTypeMappings,
+        relationships: List<PackageRelationship>,
+        entries: Map<String, ZipEntry>
+    ): MainPart {
+        val officeRelationships = relationships.filter { it.type == OFFICE_DOCUMENT_RELATIONSHIP }
+        if (officeRelationships.size != 1) {
+            throw IOException("Office package must contain exactly one officeDocument relationship.")
+        }
+        val relationship = officeRelationships.single()
+        if (relationship.targetMode == "External") {
+            throw IOException("Office package main-document relationship must be internal.")
+        }
+        val targetKey = partNameKey(resolveInternalTarget(relationship.target))
+        val matches = mainParts.filter { part ->
+            val entry = entries[targetKey] ?: return@filter false
+            if (entry.isDirectory || targetKey != partNameKey(part.path)) return@filter false
+            contentTypeFor(entry.name, contentTypes)?.equals(part.contentType, ignoreCase = true) == true
+        }
+        if (matches.size != 1) {
+            throw IOException("ZIP package is not a supported transitional DOCX, XLSX or PPTX document.")
+        }
+        return matches.single()
+    }
+
+    private fun discoverMetadataParts(
+        relationships: List<PackageRelationship>,
+        contentTypes: ContentTypeMappings,
+        entries: Map<String, ZipEntry>
+    ): List<MetadataPart> {
+        val specifications = listOf(
+            Triple(OfficePropertyKind.CORE, CORE_PROPERTIES_RELATIONSHIP, CORE_PROPERTIES_CONTENT_TYPE),
+            Triple(OfficePropertyKind.EXTENDED, EXTENDED_PROPERTIES_RELATIONSHIP, EXTENDED_PROPERTIES_CONTENT_TYPE),
+            Triple(OfficePropertyKind.CUSTOM, CUSTOM_PROPERTIES_RELATIONSHIP, CUSTOM_PROPERTIES_CONTENT_TYPE)
+        )
+        val discovered = ArrayList<MetadataPart>()
+        val claimedNames = HashSet<String>()
+        for ((kind, relationshipType, expectedContentType) in specifications) {
+            val matchingRelationships = relationships.filter { it.type == relationshipType }
+            if (matchingRelationships.size > 1) {
+                throw IOException("Office package contains more than one relationship for a metadata property part.")
+            }
+            val typedEntries = entries.values.filter { entry ->
+                !entry.isDirectory &&
+                    contentTypeFor(entry.name, contentTypes)?.equals(expectedContentType, ignoreCase = true) == true
+            }
+            if (matchingRelationships.isEmpty()) {
+                if (typedEntries.isNotEmpty()) {
+                    throw IOException("Office package contains an unreferenced metadata property part.")
+                }
+                continue
+            }
+            val relationship = matchingRelationships.single()
+            if (relationship.targetMode == "External") {
+                throw IOException("Office metadata property relationships must target an internal package part.")
+            }
+            val targetKey = partNameKey(resolveInternalTarget(relationship.target))
+            val entry = entries[targetKey]
+                ?: throw IOException("Office metadata relationship targets a missing package part.")
+            if (entry.isDirectory ||
+                contentTypeFor(entry.name, contentTypes)?.equals(expectedContentType, ignoreCase = true) != true
+            ) {
+                throw IOException("Office metadata relationship target has an unexpected content type.")
+            }
+            if (typedEntries.size != 1 || partNameKey(typedEntries.single().name) != targetKey) {
+                throw IOException("Office package has ambiguous or unreferenced metadata property parts.")
+            }
+            if (!claimedNames.add(targetKey)) {
+                throw IOException("Office metadata relationships resolve to the same package part.")
+            }
+            discovered += MetadataPart(kind, entry)
+        }
+        return discovered
+    }
+
+    private fun resolveInternalTarget(target: String): String {
+        val uri = try {
+            URI(target)
+        } catch (exception: Exception) {
+            throw IOException("Office package contains an invalid internal relationship target.", exception)
+        }
+        if (uri.isAbsolute || uri.rawAuthority != null || uri.rawQuery != null ||
+            uri.rawFragment != null || uri.rawPath.isNullOrBlank()
+        ) {
+            throw IOException("Office internal relationship target is not a package part path.")
+        }
+        val rawPath = uri.rawPath
+        if (rawPath.contains('%')) {
+            throw IOException("Percent-encoded internal relationship targets are not supported safely.")
+        }
+        val path = rawPath.removePrefix("/")
+        if (path.isBlank() || path.startsWith("/")) {
+            throw IOException("Office internal relationship target has an invalid package path.")
+        }
+        validateEntryName(path)
+        if (path.endsWith("/")) {
+            throw IOException("Office internal relationship target cannot name a directory.")
+        }
+        return path
+    }
+
+    private fun readPropertyCounts(
+        archive: ZipFile,
+        parts: List<MetadataPart>,
+        parserFactory: () -> XmlPullParser
+    ): PropertyCounts {
+        var core = 0
+        var extended = 0
+        var custom = 0
+        var bytesReduced = 0L
+        for (part in parts) {
+            val bytes = readEntryBytes(archive, part.entry, MAX_METADATA_XML_BYTES)
+            try {
+                val count = parsePropertyPart(part.kind, bytes, parserFactory)
+                bytesReduced += (bytes.size - replacementFor(part.kind).size).coerceAtLeast(0).toLong()
+                when (part.kind) {
+                    OfficePropertyKind.CORE -> core = count
+                    OfficePropertyKind.EXTENDED -> extended = count
+                    OfficePropertyKind.CUSTOM -> custom = count
+                }
+            } finally {
+                bytes.fill(0)
+            }
+        }
+        return PropertyCounts(core, extended, custom, bytesReduced)
+    }
+
+    private fun readRequiredPart(
+        archive: ZipFile,
+        entries: Map<String, ZipEntry>,
+        path: String,
+        maxBytes: Int
+    ): ByteArray {
+        val entry = entries[partNameKey(path)]
+            ?: throw IOException("Office package is missing " + path + ".")
+        if (entry.isDirectory) throw IOException("Office package part is a directory: " + path)
+        return readEntryBytes(archive, entry, maxBytes)
+    }
+
+    private fun parsePropertyPart(
+        kind: OfficePropertyKind,
+        bytes: ByteArray,
+        parserFactory: () -> XmlPullParser
+    ): Int {
+        val parsed = parseXml(bytes, "Office metadata properties", parserFactory)
+        val expected = when (kind) {
+            OfficePropertyKind.CORE -> "coreProperties" to CORE_PROPERTIES_NAMESPACE
+            OfficePropertyKind.EXTENDED -> "Properties" to EXTENDED_PROPERTIES_NAMESPACE
+            OfficePropertyKind.CUSTOM -> "Properties" to CUSTOM_PROPERTIES_NAMESPACE
+        }
+        if (parsed.rootName != expected.first || parsed.rootNamespace != expected.second) {
+            throw IOException("Office metadata part has an unexpected XML root.")
+        }
+        return parsed.children.size
     }
 
     private fun validateFile(input: File, maxBytes: Long) {
@@ -320,14 +645,17 @@ internal object OfficeOpenXmlMetadataScrubber {
         if (entries.isEmpty() || entries.size > MAX_ENTRIES) {
             throw IOException("Office ZIP entry count is empty or exceeds the 4,096-entry limit.")
         }
-
-        val names = HashSet<String>(entries.size)
+        val entriesByPartName = LinkedHashMap<String, ZipEntry>(entries.size)
+        val filePartNames = HashSet<String>(entries.size)
         var totalUncompressed = 0L
         for (entry in entries) {
             validateEntryName(entry.name)
-            if (!names.add(entry.name)) {
-                throw IOException("Office ZIP contains duplicate package entry names.")
+            val key = partNameKey(entry.name, entry.isDirectory)
+            if (entriesByPartName.containsKey(key)) {
+                throw IOException("Office ZIP contains duplicate case-equivalent package part names.")
             }
+            entriesByPartName[key] = entry
+            if (!entry.isDirectory) filePartNames += key
             if (entry.size < 0L || entry.compressedSize < 0L || entry.size > MAX_ENTRY_BYTES) {
                 throw IOException("Office ZIP contains an entry outside the supported size limits.")
             }
@@ -355,7 +683,17 @@ internal object OfficeOpenXmlMetadataScrubber {
             }
         }
         if (inputBytes <= 0L) throw IOException("Office ZIP input is empty.")
-        return ArchiveInventory(entries)
+        for (fileName in filePartNames) {
+            var separator = fileName.lastIndexOf('/')
+            while (separator > 0) {
+                val parent = fileName.substring(0, separator)
+                if (parent in filePartNames) {
+                    throw IOException("Office ZIP contains a file used as a parent directory.")
+                }
+                separator = parent.lastIndexOf('/')
+            }
+        }
+        return ArchiveInventory(entries, entriesByPartName)
     }
 
     private fun validateEntryName(name: String) {
@@ -374,7 +712,7 @@ internal object OfficeOpenXmlMetadataScrubber {
     }
 
     private fun rejectDigitalSignatures(entries: List<ZipEntry>) {
-        if (entries.any { it.name.startsWith("_xmlsignatures/") }) {
+        if (entries.any { partNameKey(it.name).startsWith("_xmlsignatures/") }) {
             throw IOException(
                 "Digitally signed Office packages are not rewritten because metadata cleaning would invalidate their signatures."
             )
@@ -494,6 +832,10 @@ internal object OfficeOpenXmlMetadataScrubber {
      * and most security features. Use the platform XmlPullParser, reject DOCDECL tokens,
      * and reject every non-predefined entity reference.
      */
+    /**
+     * Android's JAXP DocumentBuilderFactory implementation does not support setAttribute()
+     * and most security features. Use XmlPullParser, reject DTDs/entities, and bound parser work.
+     */
     private fun parseXml(
         bytes: ByteArray,
         label: String,
@@ -521,13 +863,14 @@ internal object OfficeOpenXmlMetadataScrubber {
             val children = ArrayList<XmlChild>()
             var rootName: String? = null
             var rootNamespace = ""
+            var elementCount = 0
+            var attributeCharacters = 0
             ByteArrayInputStream(bytes).use { input ->
                 parser.setInput(input, null)
                 while (true) {
                     when (parser.nextToken()) {
-                        XmlPullParser.DOCDECL -> {
+                        XmlPullParser.DOCDECL ->
                             throw IOException("Office XML document type declarations are prohibited.")
-                        }
                         XmlPullParser.ENTITY_REF -> {
                             val entity = parser.name.orEmpty()
                             if (entity !in predefinedEntities && !entity.startsWith("#")) {
@@ -535,6 +878,20 @@ internal object OfficeOpenXmlMetadataScrubber {
                             }
                         }
                         XmlPullParser.START_TAG -> {
+                            elementCount++
+                            if (parser.depth > MAX_XML_DEPTH || elementCount > MAX_XML_ELEMENTS) {
+                                throw IOException("Office XML exceeds the depth or element-count limit.")
+                            }
+                            if (parser.attributeCount > MAX_XML_ATTRIBUTES_PER_ELEMENT) {
+                                throw IOException("Office XML element exceeds the attribute-count limit.")
+                            }
+                            for (index in 0 until parser.attributeCount) {
+                                attributeCharacters += parser.getAttributeName(index).length
+                                attributeCharacters += parser.getAttributeValue(index).length
+                                if (attributeCharacters > MAX_XML_ATTRIBUTE_CHARS) {
+                                    throw IOException("Office XML exceeds the aggregate attribute-text limit.")
+                                }
+                            }
                             if (parser.depth == 1) {
                                 if (rootName != null) {
                                     throw IOException("Office XML contains multiple document roots.")
@@ -544,8 +901,7 @@ internal object OfficeOpenXmlMetadataScrubber {
                             } else if (parser.depth == 2) {
                                 val attributes = LinkedHashMap<String, String>()
                                 for (index in 0 until parser.attributeCount) {
-                                    attributes[parser.getAttributeName(index)] =
-                                        parser.getAttributeValue(index)
+                                    attributes[parser.getAttributeName(index)] = parser.getAttributeValue(index)
                                 }
                                 children += XmlChild(
                                     name = parser.name ?: throw IOException("Office XML has an unnamed element."),
@@ -573,11 +929,13 @@ internal object OfficeOpenXmlMetadataScrubber {
         }
     }
 
-    private fun replacementFor(path: String): ByteArray? = when (path) {
-        CORE_PROPERTIES_PATH -> CORE_PROPERTIES_EMPTY_XML
-        EXTENDED_PROPERTIES_PATH -> EXTENDED_PROPERTIES_EMPTY_XML
-        CUSTOM_PROPERTIES_PATH -> CUSTOM_PROPERTIES_EMPTY_XML
-        else -> null
+    private fun partNameKey(name: String, isDirectory: Boolean = false): String =
+        (if (isDirectory) name.removeSuffix("/") else name).lowercase(Locale.ROOT)
+
+    private fun replacementFor(kind: OfficePropertyKind): ByteArray = when (kind) {
+        OfficePropertyKind.CORE -> CORE_PROPERTIES_EMPTY_XML
+        OfficePropertyKind.EXTENDED -> EXTENDED_PROPERTIES_EMPTY_XML
+        OfficePropertyKind.CUSTOM -> CUSTOM_PROPERTIES_EMPTY_XML
     }
 
     private fun readEntryBytes(archive: ZipFile, entry: ZipEntry, maxBytes: Int): ByteArray {
