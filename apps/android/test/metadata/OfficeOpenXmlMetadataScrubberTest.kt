@@ -355,6 +355,23 @@ class OfficeOpenXmlMetadataScrubberTest {
     }
 
     @Test
+    fun keepsNonAsciiPartNameCharactersDistinctDuringOpcCaseFolding() {
+        val input = packageFile(
+            fixtures.first(),
+            corePath = "Private/Äuthor.xml",
+            extraEntries = listOf("private/äuthor.xml" to "unrelated package part")
+        )
+        try {
+            val report = inspect(input)
+            assertNotNull(report)
+            assertEquals(2, report!!.corePropertiesRemoved)
+            assertEquals(5, report.metadataEntriesRemoved)
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
     fun rejectsPartNamesThatDifferOnlyByCase() {
         val input = packageFile(
             fixtures.first(),

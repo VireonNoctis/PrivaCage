@@ -10,7 +10,6 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.io.IOException
 import java.net.URI
-import java.util.Locale
 import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.StandardCopyOption
@@ -370,7 +369,7 @@ internal object OfficeOpenXmlMetadataScrubber {
                     ) {
                         throw IOException("Office content-type default has an invalid file extension.")
                     }
-                    if (defaults.put(extension.lowercase(Locale.ROOT), validatedContentType(child)) != null) {
+                    if (defaults.put(asciiCaseFold(extension), validatedContentType(child)) != null) {
                         throw IOException("Office package contains duplicate content-type defaults.")
                     }
                 }
@@ -416,7 +415,7 @@ internal object OfficeOpenXmlMetadataScrubber {
         val fileName = path.substringAfterLast('/')
         val separator = fileName.lastIndexOf('.')
         if (separator <= 0 || separator == fileName.lastIndex) return null
-        return mappings.defaults[fileName.substring(separator + 1).lowercase(Locale.ROOT)]
+        return mappings.defaults[asciiCaseFold(fileName.substring(separator + 1))]
     }
 
     private fun parsePackageRelationships(parsed: ParsedXml): List<PackageRelationship> {
@@ -813,7 +812,17 @@ internal object OfficeOpenXmlMetadataScrubber {
     }
 
     private fun partNameKey(name: String, isDirectory: Boolean = false): String =
-        (if (isDirectory) name.removeSuffix("/") else name).lowercase(Locale.ROOT)
+        asciiCaseFold(if (isDirectory) name.removeSuffix("/") else name)
+
+    /**
+     * OPC part-name equivalence folds ASCII A-Z only. Unicode case folding would
+     * merge distinct URI paths that the packaging specification keeps separate.
+     */
+    private fun asciiCaseFold(value: String): String = buildString(value.length) {
+        value.forEach { character ->
+            append(if (character in 'A'..'Z') character + ('a' - 'A') else character)
+        }
+    }
 
     private fun replacementFor(kind: OfficePropertyKind): ByteArray = when (kind) {
         OfficePropertyKind.CORE -> CORE_PROPERTIES_EMPTY_XML
