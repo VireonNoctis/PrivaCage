@@ -7,6 +7,8 @@ import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import org.kxml2.io.KXmlParser
+import org.xmlpull.v1.XmlPullParser
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -52,7 +54,7 @@ class OfficeOpenXmlMetadataScrubberTest {
         fixtures.forEach { fixture ->
             val input = packageFile(fixture)
             try {
-                val report = OfficeOpenXmlMetadataScrubber.inspectIfSupported(input)
+                val report = inspect(input)
                 assertNotNull(report)
                 assertEquals(fixture.format, report!!.format)
                 assertEquals(2, report.corePropertiesRemoved)
@@ -75,8 +77,8 @@ class OfficeOpenXmlMetadataScrubberTest {
             try {
                 val beforeMain = readEntry(input, fixture.mainPath)
                 val beforeMedia = readEntry(input, "word/media/picture.bin")
-                val removed = OfficeOpenXmlMetadataScrubber.scrub(input, output)
-                val verification = OfficeOpenXmlMetadataScrubber.inspectIfSupported(output)
+                val removed = scrub(input, output)
+                val verification = inspect(output)
 
                 assertEquals(5, removed.metadataEntriesRemoved)
                 assertEquals(0, verification!!.metadataEntriesRemoved)
@@ -98,7 +100,7 @@ class OfficeOpenXmlMetadataScrubberTest {
         val input = packageFile(fixtures.first())
         val output = File.createTempFile("pcage-office-output-", ".docx")
         try {
-            OfficeOpenXmlMetadataScrubber.scrub(input, output)
+            scrub(input, output)
             ZipFile(output).use { archive ->
                 listOf("docProps/core.xml", "docProps/app.xml", "docProps/custom.xml").forEach { path ->
                     val entry = archive.getEntry(path)
@@ -121,7 +123,7 @@ class OfficeOpenXmlMetadataScrubberTest {
         val input = packageFile(fixture)
         val output = File.createTempFile("pcage-office-output-", ".xlsx")
         try {
-            OfficeOpenXmlMetadataScrubber.scrub(input, output)
+            scrub(input, output)
             ZipFile(output).use { archive ->
                 assertEquals(0L, archive.getEntry(fixture.mainPath).time)
                 assertNotNull(archive.getEntry("_rels/.rels"))
@@ -138,7 +140,7 @@ class OfficeOpenXmlMetadataScrubberTest {
         val input = File.createTempFile("pcage-office-not-zip-", ".jpg")
         try {
             input.writeBytes(byteArrayOf(0xff.toByte(), 0xd8.toByte(), 0xff.toByte(), 0xd9.toByte()))
-            assertNull(OfficeOpenXmlMetadataScrubber.inspectIfSupported(input))
+            assertNull(inspect(input))
         } finally {
             input.delete()
         }
@@ -150,7 +152,7 @@ class OfficeOpenXmlMetadataScrubberTest {
         writeZip(input, listOf("readme.txt" to "not an Office document"))
         try {
             assertThrows(IOException::class.java) {
-                OfficeOpenXmlMetadataScrubber.inspectIfSupported(input)
+                inspect(input)
             }
         } finally {
             input.delete()
@@ -162,7 +164,7 @@ class OfficeOpenXmlMetadataScrubberTest {
         val input = packageFile(fixtures.first(), extraEntries = listOf("../outside.txt" to "escape"))
         try {
             assertThrows(IOException::class.java) {
-                OfficeOpenXmlMetadataScrubber.inspectIfSupported(input)
+                inspect(input)
             }
         } finally {
             input.delete()
@@ -180,7 +182,7 @@ class OfficeOpenXmlMetadataScrubberTest {
         try {
             output.writeBytes(sentinel)
             assertThrows(IOException::class.java) {
-                OfficeOpenXmlMetadataScrubber.scrub(input, output)
+                scrub(input, output)
             }
             assertEquals(sentinel.toList(), output.readBytes().toList())
         } finally {
@@ -198,7 +200,7 @@ class OfficeOpenXmlMetadataScrubberTest {
         val input = packageFile(fixtures.first(), coreXml = xml)
         try {
             assertThrows(IOException::class.java) {
-                OfficeOpenXmlMetadataScrubber.inspectIfSupported(input)
+                inspect(input)
             }
         } finally {
             input.delete()
@@ -217,10 +219,10 @@ class OfficeOpenXmlMetadataScrubberTest {
         )
         try {
             assertThrows(IOException::class.java) {
-                OfficeOpenXmlMetadataScrubber.inspectIfSupported(wrongNamespace)
+                inspect(wrongNamespace)
             }
             assertThrows(IOException::class.java) {
-                OfficeOpenXmlMetadataScrubber.inspectIfSupported(macroEnabled)
+                inspect(macroEnabled)
             }
         } finally {
             wrongNamespace.delete()
@@ -237,7 +239,7 @@ class OfficeOpenXmlMetadataScrubberTest {
         val output = File.createTempFile("pcage-office-signed-", ".docx")
         try {
             assertThrows(IOException::class.java) {
-                OfficeOpenXmlMetadataScrubber.scrub(input, output)
+                scrub(input, output)
             }
             assertEquals(0L, output.length())
         } finally {
@@ -251,10 +253,10 @@ class OfficeOpenXmlMetadataScrubberTest {
         val input = packageFile(fixtures.first())
         try {
             assertThrows(IOException::class.java) {
-                OfficeOpenXmlMetadataScrubber.inspectIfSupported(input, 16L)
+                inspect(input, 16L)
             }
             assertThrows(IOException::class.java) {
-                OfficeOpenXmlMetadataScrubber.scrub(input, input)
+                scrub(input, input)
             }
         } finally {
             input.delete()
@@ -270,7 +272,7 @@ class OfficeOpenXmlMetadataScrubberTest {
             customXml = "<Properties xmlns=\"" + customNamespace + "\"/>"
         )
         try {
-            val report = OfficeOpenXmlMetadataScrubber.inspectIfSupported(input)
+            val report = inspect(input)
             assertNotNull(report)
             assertEquals(0, report!!.metadataEntriesRemoved)
             assertEquals(0L, report.metadataBytesRemoved)
@@ -295,14 +297,47 @@ class OfficeOpenXmlMetadataScrubberTest {
                 }
             )
             assertThrows(IOException::class.java) {
-                OfficeOpenXmlMetadataScrubber.inspectIfSupported(compressed)
+                inspect(compressed)
             }
             assertThrows(IOException::class.java) {
-                OfficeOpenXmlMetadataScrubber.inspectIfSupported(manyEntries)
+                inspect(manyEntries)
             }
         } finally {
             compressed.delete()
             manyEntries.delete()
+        }
+    }
+
+    private fun parser(): XmlPullParser = KXmlParser()
+
+    private fun inspect(
+        input: File,
+        maxBytes: Long = OfficeOpenXmlMetadataScrubber.DEFAULT_MAX_INPUT_BYTES
+    ): OfficeMetadataReport? =
+        OfficeOpenXmlMetadataScrubber.inspectIfSupported(input, maxBytes) { parser() }
+
+    private fun scrub(
+        input: File,
+        output: File,
+        maxBytes: Long = OfficeOpenXmlMetadataScrubber.DEFAULT_MAX_INPUT_BYTES
+    ): OfficeMetadataReport =
+        OfficeOpenXmlMetadataScrubber.scrub(input, output, maxBytes) { parser() }
+
+    @Test
+    fun acceptsPredefinedXmlEntityReferencesWithoutEnablingDtdProcessing() {
+        val input = packageFile(
+            fixtures.first(),
+            coreXml = (
+                "<cp:coreProperties xmlns:cp=\"" + coreNamespace + "\" xmlns:dc=\"http://purl.org/dc/elements/1.1/\">" +
+                    "<dc:title>Research &amp; Development</dc:title></cp:coreProperties>"
+            )
+        )
+        try {
+            val report = inspect(input)
+            assertNotNull(report)
+            assertEquals(1, report!!.corePropertiesRemoved)
+        } finally {
+            input.delete()
         }
     }
 
