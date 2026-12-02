@@ -2,6 +2,8 @@ name: Validate Android app and DNS core
 
 on:
   push:
+    branches:
+      - main
     paths:
       - "apps/android/**"
       - "shared/audit/**"
