@@ -158,7 +158,7 @@ internal object OfficeOpenXmlMetadataScrubber {
     )
 
     private val warnings = listOf(
-        "Only package-level core, extended and custom properties in docProps/ are removed. " +
+        "Only relationship-linked package-level core, extended and custom properties are removed. " +
             "Comments, tracked changes, document text, author names embedded in content, custom XML, " +
             "embedded files and thumbnails may remain.",
         "Macro-enabled, encrypted, digitally signed, strict-OOXML and other ZIP packages are not supported.",
