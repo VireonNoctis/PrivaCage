@@ -16,6 +16,7 @@ This is a working threat model, not a security audit. Update it as executable co
 - User-supplied offline password-hash range files and their claimed snapshot date.
 - User-saved device privacy snapshots, including the exposed Private DNS provider hostname and PrivaCage's own declared-permission list.
 - Integrity and clarity of the guided DNS rule preview, user-selected domain set, and encrypted DNS configuration.
+- Office Open XML packages selected for cleaning, package relationships/content-type mappings, and metadata values read from bounded ZIP entries.
 
 ## Threats
 
@@ -38,6 +39,8 @@ This is a working threat model, not a security audit. Update it as executable co
 - A user mistakes a first-seen-in-window or query-volume DNS review cue for malicious activity, a completed network connection, data transfer, or a reliably identified initiating app; or treats a sample with evicted records as a complete baseline.
 - A guided DNS preview differs from the saved rule set, or a stale selection/catalogue entry causes unexpected blocking or omitted rules.
 - A user interprets a saved DNS profile as active, complete traffic filtering, or proof of per-app tracking.
+- ZIP/OPC path aliases or duplicate/case-equivalent entries cause a metadata property part to be missed, or relationship targets redirect the parser to an external, missing or ambiguous part.
+- Deeply nested or attribute-heavy property XML consumes excessive parser resources despite the archive's byte and expansion limits.
 
 ## Mitigations
 
@@ -54,6 +57,7 @@ This is a working threat model, not a security audit. Update it as executable co
 - Track request-submission evidence separately from company responses and confirmed deletion.
 - The guided DNS planner selects only active catalogue domain indicators; its recommended profile additionally requires high confidence. Advanced selections are validated against the current active-domain set, duplicate hostnames collapse to one preview rule, and the exact combined set is validated through the production configuration encoder before save. The wizard writes through the same encrypted DNS store used by the VPN service and never starts the VPN or changes OS settings.
 - The local password matcher consumes a dedicated CharArray, clears it and intermediate byte arrays, opens the range through a no-follow read-only channel, captures the size from that handle, reads no more than the captured bytes, and rejects overlong records before decoding. It validates 35-character uppercase suffix records for the selected five-character prefix file, enforces strict ordering, and fails closed on missing, symbolic-link, truncated or corrupt ranges. The SAF adapter reads only a user-selected manifest and one selected range through ContentResolver, enforces byte caps while copying them into private cache, and surfaces provider errors; it does not enumerate or copy the full corpus or persist URI grants. The Activity passes a per-check CancellationSignal to metadata queries and openAssetFileDescriptor; providers may ignore it, and already-blocked client reads may still delay cleanup. The selected range must match the password-derived prefix and its manifest digest/record count before a result is returned. This limits path substitution and unbounded line allocation but does not authenticate source provenance or remote-provider behavior. Its result is explicitly limited to the supplied snapshot and is not an account-breach or password-strength verdict.
+- The Office adapter discovers each supported property kind from a package-root relationship, requires one internal target with the expected content type, and rejects unlinked typed property parts, duplicate relationships, case-equivalent part names, file/parent path collisions and traversal/encoded internal targets. XML depth, element count, per-element attributes and aggregate attribute text are capped in addition to ZIP entry/expanded-size/compression limits. Every entry's size and CRC are checked; a separate output is reopened and property counts must be zero before atomic publication. This does not inspect body XML for author names or remove comments, revisions, custom XML, embedded files, thumbnails or all ZIP extra fields.
 
 ## Additional mitigations
 

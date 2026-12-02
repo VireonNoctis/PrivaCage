@@ -1,6 +1,6 @@
 # Research Source Register
 
-**Research register baseline:** 25 October 2026. **CCPA consumer request-timeframe sources rechecked:** 28 November 2026. **Android monitoring-access, cellular-security and device-posture sources rechecked:** 7–8 November 2026. Links point to official platform documentation, primary standards, regulators, law or established privacy-analysis projects. OS and legal sources should be reopened before implementation/release because APIs, store policy and regulations can change.
+**Research register baseline:** 25 October 2026. **CCPA consumer request-timeframe sources rechecked:** 28 November 2026. **Android monitoring-access, cellular-security and device-posture sources rechecked:** 7–8 November 2026. **Office Open XML / OPC sources rechecked:** 2 December 2026. Links point to official platform documentation, primary standards, regulators, law or established privacy-analysis projects. OS and legal sources should be reopened before implementation/release because APIs, store policy and regulations can change.
 
 ## Android platform
 
@@ -713,3 +713,26 @@ Checked 2 December 2026. The JAXP security guide documents external-access prope
 https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/zip/package-summary.html
 
 Checked 2 December 2026. The standard ZIP APIs are used for bounded local archive reading and rewriting. PrivaCage independently checks declared sizes and CRC32 values rather than relying solely on successful decompression.
+
+
+<a id="s88"></a>
+### S88 — Ecma International: ECMA-376 Part 2, Open Packaging Conventions (5th edition)
+
+https://ecma-international.org/publications-and-standards/standards/ecma-376/
+https://ecma-international.org/wp-content/uploads/ECMA-376-2_5th_edition_december_2021.zip
+
+Ecma's official publication page identifies Part 2 as Open Packaging Conventions, fifth edition, December 2021. Used as the normative package/relationship/content-type reference for the Android transitional OOXML adapter. Checked 2 December 2026.
+
+<a id="s89"></a>
+### S89 — Microsoft Learn: OPC package part URI case-insensitive comparison
+
+https://learn.microsoft.com/en-us/dotnet/core/compatibility/core-libraries/8.0/system-io-packaging-case-insensitive-uri
+
+Microsoft documents that OPC part URI equivalence is case-insensitive, that overrides with differing case must resolve, and that duplicate part names differing only by case are invalid. Used to implement case-insensitive lookup and fail-closed duplicate rejection. Checked 2 December 2026.
+
+<a id="s90"></a>
+### S90 — Microsoft Learn: Open Packaging Conventions Fundamentals
+
+https://learn.microsoft.com/en-us/previous-versions/windows/desktop/opc/open-packaging-conventions-overview
+
+Explains package parts, part names, content types, relationship parts and target resolution. Used alongside ECMA-376 Part 2 for relationship-driven property discovery. Checked 2 December 2026.

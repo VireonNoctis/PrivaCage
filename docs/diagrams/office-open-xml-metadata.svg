@@ -5,7 +5,7 @@
      aria-labelledby="office-flow-title office-flow-desc"
      preserveAspectRatio="xMidYMid meet">
   <title id="office-flow-title">Office Open XML metadata-cleaning flow</title>
-  <desc id="office-flow-desc">A user-selected DOCX, XLSX or PPTX file is staged locally, checked as a bounded ZIP package, and its core, extended and custom property XML is parsed with external XML access disabled. A separate copy is written with ZIP timestamps normalized, reopened, and checked again before the user saves it. Document content and other metadata may remain.</desc>
+  <desc id="office-flow-desc">A user-selected DOCX, XLSX or PPTX file is staged locally, indexed as a bounded ZIP/OPC package, and Core, Extended and Custom property parts are resolved through package-root relationships and content-type mappings. Case-equivalent duplicates and ambiguous targets fail closed. Bounded XML is parsed with DTD processing disabled. A separate copy is written, reopened and verified before the user saves it. Document content and other metadata may remain.</desc>
   <defs>
     <marker id="arrow-muted" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
       <path d="M0 0 L7 3.5 L0 7 Z" fill="#4f5d75"/>
@@ -65,8 +65,8 @@
   <g aria-label="Bounded ZIP package validation">
     <rect class="node" x="178" y="102" width="150" height="124" rx="7"/>
     <text x="253" y="126" text-anchor="middle" class="eyebrow muted">02 · CONTAINER</text>
-    <text x="253" y="151" text-anchor="middle" class="heading ink">ZIP validation</text>
-    <text x="253" y="173" text-anchor="middle" class="body muted">paths · CRC · ratio</text>
+    <text x="253" y="151" text-anchor="middle" class="heading ink">ZIP + OPC index</text>
+    <text x="253" y="173" text-anchor="middle" class="body muted">case-fold · path tree</text>
     <text x="253" y="194" text-anchor="middle" class="small soft">≤4,096 entries</text>
     <text x="253" y="208" text-anchor="middle" class="small soft">≤200 MiB expanded</text>
   </g>
@@ -74,10 +74,10 @@
   <g aria-label="Secure package property parsing">
     <rect class="focus" x="348" y="102" width="150" height="124" rx="7"/>
     <text x="423" y="126" text-anchor="middle" class="eyebrow accent-text">03 · PARSER</text>
-    <text x="423" y="151" text-anchor="middle" class="heading ink">Property XML</text>
-    <text x="423" y="173" text-anchor="middle" class="body muted">Core · Extended</text>
-    <text x="423" y="194" text-anchor="middle" class="body muted">Custom</text>
-    <text x="423" y="208" text-anchor="middle" class="small soft">DTD / external off</text>
+    <text x="423" y="151" text-anchor="middle" class="heading ink">Resolve properties</text>
+    <text x="423" y="173" text-anchor="middle" class="body muted">root relationships</text>
+    <text x="423" y="194" text-anchor="middle" class="body muted">matching content types</text>
+    <text x="423" y="208" text-anchor="middle" class="small soft">bounded XML · DTD off</text>
   </g>
 
   <g aria-label="Separate cleaned package">
@@ -109,7 +109,8 @@
 
   <line x1="28" y1="244" x2="1008" y2="244" class="rule" stroke-width="1"/>
   <text x="28" y="263" class="small muted">PACKAGE PROPERTIES ONLY · NOT DOCUMENT ANONYMIZATION</text>
-  <text x="28" y="300" class="body muted">May remain: body text · comments · revisions · custom XML · embedded files · thumbnails · other metadata</text>
-  <text x="28" y="324" class="small soft">PDF · macro-enabled · encrypted · signed · strict-OOXML packages are unsupported</text>
+  <text x="28" y="282" class="small soft">CASE-INSENSITIVE OPC PARTS · DUPLICATE / EXTERNAL / AMBIGUOUS TARGETS FAIL CLOSED</text>
+  <text x="28" y="307" class="body muted">May remain: body text · comments · revisions · custom XML · embedded files · thumbnails · other metadata</text>
+  <text x="28" y="330" class="small soft">PDF · macro-enabled · encrypted · signed · strict-OOXML packages are unsupported</text>
   <text x="1008" y="344" text-anchor="end" class="small soft">LOCAL PROCESSING · NO TELEMETRY</text>
 </svg>
