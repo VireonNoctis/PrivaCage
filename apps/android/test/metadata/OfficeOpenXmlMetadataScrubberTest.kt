@@ -308,6 +308,275 @@ class OfficeOpenXmlMetadataScrubberTest {
         }
     }
 
+    @Test
+    fun resolvesAndScrubsRelationshipTargetedPropertiesAtNonDefaultCaseInsensitivePaths() {
+        val fixture = fixtures.first()
+        val input = packageFile(
+            fixture,
+            mainPath = "WORD/DOCUMENT.XML",
+            mainTarget = "/word/document.xml",
+            corePath = "Private/CORE-PROPERTIES.XML",
+            extendedPath = "Private/APP-PROPERTIES.XML",
+            customPath = "Private/CUSTOM-PROPERTIES.XML"
+        )
+        val output = File.createTempFile("pcage-office-relocated-", ".docx")
+        try {
+            val inspected = inspect(input)
+            assertNotNull(inspected)
+            assertEquals(5, inspected!!.metadataEntriesRemoved)
+            assertEquals(2, inspected.corePropertiesRemoved)
+            assertEquals(2, inspected.extendedPropertiesRemoved)
+            assertEquals(1, inspected.customPropertiesRemoved)
+
+            scrub(input, output)
+            val verification = inspect(output)
+            assertNotNull(verification)
+            assertEquals(0, verification!!.metadataEntriesRemoved)
+            assertFalse(
+                String(readEntry(output, "Private/CORE-PROPERTIES.XML"), StandardCharsets.UTF_8)
+                    .contains("Sensitive Author")
+            )
+            assertFalse(
+                String(readEntry(output, "Private/APP-PROPERTIES.XML"), StandardCharsets.UTF_8)
+                    .contains("Acme Internal")
+            )
+            assertFalse(
+                String(readEntry(output, "Private/CUSTOM-PROPERTIES.XML"), StandardCharsets.UTF_8)
+                    .contains("InternalCode")
+            )
+            assertTrue(
+                String(readEntry(output, "WORD/DOCUMENT.XML"), StandardCharsets.UTF_8)
+                    .contains("Preserve this content.")
+            )
+        } finally {
+            input.delete()
+            output.delete()
+        }
+    }
+
+    @Test
+    fun rejectsPartNamesThatDifferOnlyByCase() {
+        val input = packageFile(
+            fixtures.first(),
+            extraEntries = listOf("DOCPROPS/CORE.XML" to "<duplicate/>")
+        )
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsAFileThatIsAlsoUsedAsAParentDirectory() {
+        val input = packageFile(
+            fixtures.first(),
+            extraEntries = listOf("word" to "not a directory")
+        )
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsDuplicateRelationshipIdentifiersBeforeFollowingTargets() {
+        val fixture = fixtures.first()
+        val relationships = relationshipXml(
+            fixture.mainPath,
+            "docProps/core.xml",
+            "docProps/app.xml",
+            "docProps/custom.xml"
+        ).replace(
+            "</Relationships>",
+            "<Relationship Id=\"rId1\" Type=\"https://example.test/duplicate\" Target=\"unused.xml\"/>" +
+                "</Relationships>"
+        )
+        val input = packageFile(fixture, relationshipsOverride = relationships)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsMultipleRelationshipsForOneMetadataKind() {
+        val fixture = fixtures.first()
+        val relationships = relationshipXml(
+            fixture.mainPath,
+            "docProps/core.xml",
+            "docProps/app.xml",
+            "docProps/custom.xml"
+        ).replace(
+            "</Relationships>",
+            "<Relationship Id=\"rId5\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" " +
+                "Target=\"docProps/core.xml\"/></Relationships>"
+        )
+        val input = packageFile(fixture, relationshipsOverride = relationships)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsExternalMetadataRelationships() {
+        val fixture = fixtures.first()
+        val relationships = relationshipXml(
+            fixture.mainPath,
+            "docProps/core.xml",
+            "docProps/app.xml",
+            "docProps/custom.xml"
+        ).replace(
+            "Target=\"docProps/core.xml\"/>",
+            "TargetMode=\"External\" Target=\"https://example.test/core.xml\"/>"
+        )
+        val input = packageFile(fixture, relationshipsOverride = relationships)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsTraversalInInternalMetadataRelationshipTargets() {
+        val fixture = fixtures.first()
+        val relationships = relationshipXml(
+            fixture.mainPath,
+            "../docProps/core.xml",
+            "docProps/app.xml",
+            "docProps/custom.xml"
+        )
+        val input = packageFile(fixture, relationshipsOverride = relationships)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsPropertyPartsThatAreNotLinkedFromThePackageRelationships() {
+        val fixture = fixtures.first()
+        val relationships = relationshipXml(
+            fixture.mainPath,
+            "docProps/core.xml",
+            "docProps/app.xml",
+            "docProps/custom.xml"
+        ).replace(
+            "<Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties\" " +
+                "Target=\"docProps/custom.xml\"/>",
+            ""
+        )
+        val input = packageFile(fixture, relationshipsOverride = relationships)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsMetadataRelationshipTargetsWithMismatchedContentTypes() {
+        val fixture = fixtures.first()
+        val contentTypes = contentTypesXml(
+            fixture,
+            fixture.mainPath,
+            "docProps/core.xml",
+            "docProps/app.xml",
+            "docProps/custom.xml"
+        ).replace(
+            "application/vnd.openxmlformats-package.core-properties+xml",
+            "application/xml"
+        )
+        val input = packageFile(fixture, contentTypesOverride = contentTypes)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsDuplicateCaseEquivalentContentTypeOverrides() {
+        val fixture = fixtures.first()
+        val contentTypes = contentTypesXml(
+            fixture,
+            fixture.mainPath,
+            "docProps/core.xml",
+            "docProps/app.xml",
+            "docProps/custom.xml"
+        ).replace(
+            "</Types>",
+            "<Override PartName=\"/DOCPROPS/CORE.XML\" " +
+                "ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/></Types>"
+        )
+        val input = packageFile(fixture, contentTypesOverride = contentTypes)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsDeeplyNestedOfficePropertyXml() {
+        val fixture = fixtures.first()
+        val nested = "<x>".repeat(65) + "</x>".repeat(65)
+        val xml = "<cp:coreProperties xmlns:cp=\"" + coreNamespace + "\">" +
+            nested + "</cp:coreProperties>"
+        val input = packageFile(fixture, coreXml = xml)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsOfficePropertyXmlWithTooManyElements() {
+        val fixture = fixtures.first()
+        val xml = "<cp:coreProperties xmlns:cp=\"" + coreNamespace + "\">" +
+            "<x/>".repeat(8_192) + "</cp:coreProperties>"
+        val input = packageFile(fixture, coreXml = xml)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsOfficePropertyXmlWithTooManyAttributes() {
+        val fixture = fixtures.first()
+        val attributes = (0..64).joinToString(" ") { "a" + it + "=\"x\"" }
+        val xml = "<cp:coreProperties xmlns:cp=\"" + coreNamespace + "\" " +
+            attributes + "/>"
+        val input = packageFile(fixture, coreXml = xml)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsOfficePropertyXmlWithExcessiveAggregateAttributeText() {
+        val fixture = fixtures.first()
+        val xml = "<cp:coreProperties xmlns:cp=\"" + coreNamespace + "\" note=\"" +
+            "x".repeat(16_385) + "\"/>"
+        val input = packageFile(fixture, coreXml = xml)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
+        }
+    }
+
     private fun parser(): XmlPullParser = KXmlParser()
 
     private fun inspect(
@@ -341,6 +610,39 @@ class OfficeOpenXmlMetadataScrubberTest {
         }
     }
 
+    private fun relationshipXml(
+        mainPath: String,
+        corePath: String,
+        extendedPath: String,
+        customPath: String,
+        mainTarget: String = mainPath
+    ): String =
+        "<Relationships xmlns=\"" + relationshipsNamespace + "\">" +
+            "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" " +
+            "Target=\"" + mainTarget + "\"/>" +
+            "<Relationship Id=\"rId2\" Type=\"http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties\" " +
+            "Target=\"" + corePath + "\"/>" +
+            "<Relationship Id=\"rId3\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties\" " +
+            "Target=\"" + extendedPath + "\"/>" +
+            "<Relationship Id=\"rId4\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/custom-properties\" " +
+            "Target=\"" + customPath + "\"/>" +
+            "</Relationships>"
+
+    private fun contentTypesXml(
+        fixture: Fixture,
+        mainPath: String,
+        corePath: String,
+        extendedPath: String,
+        customPath: String,
+        mainContentType: String = fixture.contentType
+    ): String =
+        "<Types xmlns=\"" + contentTypesNamespace + "\">" +
+            "<Override PartName=\"/" + mainPath + "\" ContentType=\"" + mainContentType + "\"/>" +
+            "<Override PartName=\"/" + corePath + "\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>" +
+            "<Override PartName=\"/" + extendedPath + "\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>" +
+            "<Override PartName=\"/" + customPath + "\" ContentType=\"application/vnd.openxmlformats-officedocument.custom-properties+xml\"/>" +
+            "</Types>"
+
     private fun packageFile(
         fixture: Fixture,
         coreXml: String = (
@@ -356,10 +658,32 @@ class OfficeOpenXmlMetadataScrubberTest {
                 "</Properties>"
             ),
         extraEntries: List<Pair<String, String>> = emptyList(),
-        mainContentType: String = fixture.contentType
+        mainContentType: String = fixture.contentType,
+        mainPath: String = fixture.mainPath,
+        corePath: String = "docProps/core.xml",
+        extendedPath: String = "docProps/app.xml",
+        customPath: String = "docProps/custom.xml",
+        mainTarget: String = mainPath,
+        relationshipsOverride: String? = null,
+        contentTypesOverride: String? = null
     ): File {
         val file = File.createTempFile("pcage-office-fixture-", "." + fixture.format)
-        writeOfficeZip(file, fixture, coreXml, extendedXml, customXml, extraEntries, mainContentType)
+        writeOfficeZip(
+            file = file,
+            fixture = fixture,
+            coreXml = coreXml,
+            extendedXml = extendedXml,
+            customXml = customXml,
+            extraEntries = extraEntries,
+            mainContentType = mainContentType,
+            mainPath = mainPath,
+            corePath = corePath,
+            extendedPath = extendedPath,
+            customPath = customPath,
+            mainTarget = mainTarget,
+            relationshipsOverride = relationshipsOverride,
+            contentTypesOverride = contentTypesOverride
+        )
         return file
     }
 
@@ -379,27 +703,28 @@ class OfficeOpenXmlMetadataScrubberTest {
                 "</Properties>"
             ),
         extraEntries: List<Pair<String, String>> = emptyList(),
-        mainContentType: String = fixture.contentType
+        mainContentType: String = fixture.contentType,
+        mainPath: String = fixture.mainPath,
+        corePath: String = "docProps/core.xml",
+        extendedPath: String = "docProps/app.xml",
+        customPath: String = "docProps/custom.xml",
+        mainTarget: String = mainPath,
+        relationshipsOverride: String? = null,
+        contentTypesOverride: String? = null
     ) {
+        val relationships = relationshipsOverride ?: relationshipXml(
+            mainPath, corePath, extendedPath, customPath, mainTarget
+        )
+        val contentTypes = contentTypesOverride ?: contentTypesXml(
+            fixture, mainPath, corePath, extendedPath, customPath, mainContentType
+        )
         ZipOutputStream(FileOutputStream(file)).use { zip ->
-            put(
-                zip,
-                "[Content_Types].xml",
-                "<Types xmlns=\"" + contentTypesNamespace + "\">" +
-                    "<Override PartName=\"/" + fixture.mainPath + "\" ContentType=\"" +
-                    mainContentType + "\"/></Types>"
-            )
-            put(
-                zip,
-                "_rels/.rels",
-                "<Relationships xmlns=\"" + relationshipsNamespace + "\">" +
-                    "<Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" " +
-                    "Target=\"" + fixture.mainPath + "\"/></Relationships>"
-            )
-            put(zip, fixture.mainPath, "<document><body>Preserve this content.</body></document>")
-            put(zip, "docProps/core.xml", coreXml)
-            put(zip, "docProps/app.xml", extendedXml)
-            put(zip, "docProps/custom.xml", customXml)
+            put(zip, "[Content_Types].xml", contentTypes)
+            put(zip, "_rels/.rels", relationships)
+            put(zip, mainPath, "<document><body>Preserve this content.</body></document>")
+            put(zip, corePath, coreXml)
+            put(zip, extendedPath, extendedXml)
+            put(zip, customPath, customXml)
             put(zip, "word/media/picture.bin", "preserve-binary-media")
             extraEntries.forEach { (name, value) -> put(zip, name, value) }
         }
