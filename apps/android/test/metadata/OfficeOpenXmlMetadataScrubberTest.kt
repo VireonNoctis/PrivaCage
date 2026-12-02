@@ -313,8 +313,8 @@ class OfficeOpenXmlMetadataScrubberTest {
         val fixture = fixtures.first()
         val input = packageFile(
             fixture,
-            mainPath = "WORD/DOCUMENT.XML",
-            mainTarget = "/word/document.xml",
+            mainPath = "Private/MAIN-DOCUMENT.XML",
+            mainTarget = "/private/main-document.xml",
             corePath = "Private/CORE-PROPERTIES.XML",
             extendedPath = "Private/APP-PROPERTIES.XML",
             customPath = "Private/CUSTOM-PROPERTIES.XML"
@@ -345,12 +345,54 @@ class OfficeOpenXmlMetadataScrubberTest {
                     .contains("InternalCode")
             )
             assertTrue(
-                String(readEntry(output, "WORD/DOCUMENT.XML"), StandardCharsets.UTF_8)
+                String(readEntry(output, "Private/MAIN-DOCUMENT.XML"), StandardCharsets.UTF_8)
                     .contains("Preserve this content.")
             )
         } finally {
             input.delete()
             output.delete()
+        }
+    }
+
+    @Test
+    fun acceptsCorePropertiesUsingAValidDefaultXmlContentType() {
+        val fixture = fixtures.first()
+        val contentTypes =
+            "<Types xmlns=\"" + contentTypesNamespace + "\">" +
+                "<Default Extension=\"xml\" ContentType=\"application/vnd.openxmlformats-package.core-properties+xml\"/>" +
+                "<Override PartName=\"/" + fixture.mainPath + "\" ContentType=\"" + fixture.contentType + "\"/>" +
+                "<Override PartName=\"/docProps/app.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.extended-properties+xml\"/>" +
+                "<Override PartName=\"/docProps/custom.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.custom-properties+xml\"/>" +
+                "</Types>"
+        val input = packageFile(fixture, contentTypesOverride = contentTypes)
+        try {
+            val report = inspect(input)
+            assertNotNull(report)
+            assertEquals(2, report!!.corePropertiesRemoved)
+            assertEquals(5, report.metadataEntriesRemoved)
+        } finally {
+            input.delete()
+        }
+    }
+
+    @Test
+    fun rejectsContentTypeOverridesForMissingPackageParts() {
+        val fixture = fixtures.first()
+        val contentTypes = contentTypesXml(
+            fixture,
+            fixture.mainPath,
+            "docProps/core.xml",
+            "docProps/app.xml",
+            "docProps/custom.xml"
+        ).replace(
+            "</Types>",
+            "<Override PartName=\"/missing/part.xml\" ContentType=\"application/xml\"/></Types>"
+        )
+        val input = packageFile(fixture, contentTypesOverride = contentTypes)
+        try {
+            assertThrows(IOException::class.java) { inspect(input) }
+        } finally {
+            input.delete()
         }
     }
 

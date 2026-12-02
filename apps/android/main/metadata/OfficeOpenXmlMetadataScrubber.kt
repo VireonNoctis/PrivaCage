@@ -98,7 +98,7 @@ internal object OfficeOpenXmlMetadataScrubber {
     private const val MAX_XML_ATTRIBUTES_PER_ELEMENT = 64
     private const val MAX_XML_ATTRIBUTE_CHARS = 16_384
 
-    private data class MainPart(val format: String, val path: String, val contentType: String)
+    private data class MainPart(val format: String, val contentType: String)
     private data class ArchiveInventory(
         val entries: List<ZipEntry>,
         val entriesByPartName: Map<String, ZipEntry>
@@ -141,17 +141,14 @@ internal object OfficeOpenXmlMetadataScrubber {
     private val mainParts = listOf(
         MainPart(
             "docx",
-            "word/document.xml",
             "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
         ),
         MainPart(
             "xlsx",
-            "xl/workbook.xml",
             "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"
         ),
         MainPart(
             "pptx",
-            "ppt/presentation.xml",
             "application/vnd.openxmlformats-officedocument.presentationml.presentation.main+xml"
         )
     )
@@ -314,7 +311,7 @@ internal object OfficeOpenXmlMetadataScrubber {
             relationshipsBytes.fill(0)
         }
 
-        val contentTypes = parseContentTypeMappings(contentTypesXml)
+        val contentTypes = parseContentTypeMappings(contentTypesXml, inventory.entriesByPartName)
         val relationships = parsePackageRelationships(relationshipsXml)
         val mainPart = identifyMainPart(contentTypes, relationships, inventory.entriesByPartName)
         val metadataParts = discoverMetadataParts(relationships, contentTypes, inventory.entriesByPartName)
@@ -345,7 +342,10 @@ internal object OfficeOpenXmlMetadataScrubber {
         return ArchiveInspection(inventory, metadataParts, report)
     }
 
-    private fun parseContentTypeMappings(parsed: ParsedXml): ContentTypeMappings {
+    private fun parseContentTypeMappings(
+        parsed: ParsedXml,
+        entries: Map<String, ZipEntry>
+    ): ContentTypeMappings {
         if (parsed.rootName != "Types" || parsed.rootNamespace != CONTENT_TYPES_NAMESPACE) {
             throw IOException("Office package content types have an unsupported XML root.")
         }
@@ -363,8 +363,8 @@ internal object OfficeOpenXmlMetadataScrubber {
                     val extension = requiredAttribute(child, "Extension")
                     if (extension.length > 128 ||
                         extension.any {
-                            it !in 'a'..'z' && it !in 'A'..'Z' && it !in '0'..'9' &&
-                                it != '_' && it != '-'
+                            it.isWhitespace() || it.isISOControl() ||
+                                it in charArrayOf('/', '\\', ':', '.', '?', '#')
                         }
                     ) {
                         throw IOException("Office content-type default has an invalid file extension.")
@@ -391,6 +391,15 @@ internal object OfficeOpenXmlMetadataScrubber {
                     }
                 }
                 else -> throw IOException("Office package contains an unsupported content-type declaration.")
+            }
+        }
+        for (partName in overrides.keys) {
+            if ('%' !in partName) {
+                val entry = entries[partName]
+                    ?: throw IOException("Office content-type override references a missing package part.")
+                if (entry.isDirectory) {
+                    throw IOException("Office content-type override references a directory.")
+                }
             }
         }
         return ContentTypeMappings(defaults, overrides)
@@ -476,10 +485,14 @@ internal object OfficeOpenXmlMetadataScrubber {
             throw IOException("Office package main-document relationship must be internal.")
         }
         val targetKey = partNameKey(resolveInternalTarget(relationship.target))
-        val matches = mainParts.filter { part ->
-            val entry = entries[targetKey] ?: return@filter false
-            if (entry.isDirectory || targetKey != partNameKey(part.path)) return@filter false
-            contentTypeFor(entry.name, contentTypes)?.equals(part.contentType, ignoreCase = true) == true
+        val entry = entries[targetKey]
+            ?: throw IOException("Office package main-document relationship targets a missing part.")
+        if (entry.isDirectory) {
+            throw IOException("Office package main-document relationship targets a directory.")
+        }
+        val actualContentType = contentTypeFor(entry.name, contentTypes)
+        val matches = mainParts.filter {
+            actualContentType?.equals(it.contentType, ignoreCase = true) == true
         }
         if (matches.size != 1) {
             throw IOException("ZIP package is not a supported transitional DOCX, XLSX or PPTX document.")
@@ -506,6 +519,7 @@ internal object OfficeOpenXmlMetadataScrubber {
             }
             val typedEntries = entries.values.filter { entry ->
                 !entry.isDirectory &&
+                    partNameKey(entry.name) != partNameKey(CONTENT_TYPES_PATH) &&
                     contentTypeFor(entry.name, contentTypes)?.equals(expectedContentType, ignoreCase = true) == true
             }
             if (matchingRelationships.isEmpty()) {
