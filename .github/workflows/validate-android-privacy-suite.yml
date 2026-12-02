@@ -2,6 +2,8 @@ name: Validate Android privacy suite
 
 on:
   push:
+    branches:
+      - main
     paths:
       - "apps/android/**"
       - "shared/app-alternatives/**"
