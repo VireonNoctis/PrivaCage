@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg"
+     viewBox="0 0 1040 360"
+     role="img"
+     aria-labelledby="office-flow-title office-flow-desc"
+     preserveAspectRatio="xMidYMid meet">
+  <title id="office-flow-title">Office Open XML metadata-cleaning flow</title>
+  <desc id="office-flow-desc">A user-selected DOCX, XLSX or PPTX file is staged locally, checked as a bounded ZIP package, and its core, extended and custom property XML is parsed with external XML access disabled. A separate copy is written with ZIP timestamps normalized, reopened, and checked again before the user saves it. Document content and other metadata may remain.</desc>
+  <defs>
+    <marker id="arrow-muted" markerWidth="7" markerHeight="7" refX="6" refY="3.5" orient="auto">
+      <path d="M0 0 L7 3.5 L0 7 Z" fill="#4f5d75"/>
+    </marker>
+  </defs>
+  <style>
+    .paper { fill:#f5f5f5; }
+    .ink { fill:#2d3142; }
+    .muted { fill:#4f5d75; }
+    .soft { fill:#5a6580; }
+    .rule { stroke:rgba(45,49,66,.18); }
+    .boundary { stroke:rgba(79,93,117,.65); }
+    .accent-text { fill:#bf4520; }
+    .node { fill:#f5f5f5; stroke:rgba(45,49,66,.35); stroke-width:1; }
+    .focus { fill:rgba(191,69,32,.08); stroke:#bf4520; stroke-width:1.5; }
+    .eyebrow { font:600 10px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing:.12em; }
+    .heading { font:600 14px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .body { font:12px system-ui, -apple-system, "Segoe UI", sans-serif; }
+    .small { font:10px ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .arrow { fill:none; stroke:#4f5d75; stroke-width:1.4; marker-end:url(#arrow-muted); }
+    @media (prefers-color-scheme: dark) {
+      .paper { fill:#2d3142; }
+      .ink { fill:#f5f5f5; }
+      .muted { fill:#bfc0c0; }
+      .soft { fill:#bfc0c0; }
+      .rule { stroke:rgba(245,245,245,.18); }
+      .boundary { stroke:rgba(191,192,192,.45); }
+      .accent-text { fill:#f08a59; }
+      .node { fill:#393e53; stroke:rgba(245,245,245,.3); }
+      .focus { fill:rgba(240,138,89,.1); stroke:#f08a59; }
+      .arrow { stroke:#bfc0c0; }
+    }
+  </style>
+
+  <rect class="paper" width="1040" height="360"/>
+  <rect x="18" y="34" width="1004" height="236" rx="10"
+        fill="none" class="boundary" stroke-width="1" stroke-dasharray="5 4"/>
+  <rect x="34" y="22" width="180" height="18" rx="3" class="paper"/>
+  <text x="40" y="35" class="eyebrow muted">ON DEVICE · LOCAL ONLY</text>
+  <text x="40" y="62" class="eyebrow muted">USER-SELECTED DOCX / XLSX / PPTX</text>
+
+  <path class="arrow" d="M158 164 H178"/>
+  <path class="arrow" d="M328 164 H348"/>
+  <path class="arrow" d="M498 164 H518"/>
+  <path class="arrow" d="M668 164 H688"/>
+  <path class="arrow" d="M838 164 H858"/>
+
+  <g aria-label="User-selected document staged in app-private storage">
+    <rect class="node" x="28" y="102" width="130" height="124" rx="7"/>
+    <text x="93" y="126" text-anchor="middle" class="eyebrow muted">01 · INPUT</text>
+    <text x="93" y="151" text-anchor="middle" class="heading ink">Selected file</text>
+    <text x="93" y="173" text-anchor="middle" class="body muted">SAF handoff</text>
+    <text x="93" y="194" text-anchor="middle" class="small soft">≤100 MiB</text>
+    <text x="93" y="208" text-anchor="middle" class="small soft">original preserved</text>
+  </g>
+
+  <g aria-label="Bounded ZIP package validation">
+    <rect class="node" x="178" y="102" width="150" height="124" rx="7"/>
+    <text x="253" y="126" text-anchor="middle" class="eyebrow muted">02 · CONTAINER</text>
+    <text x="253" y="151" text-anchor="middle" class="heading ink">ZIP validation</text>
+    <text x="253" y="173" text-anchor="middle" class="body muted">paths · CRC · ratio</text>
+    <text x="253" y="194" text-anchor="middle" class="small soft">≤4,096 entries</text>
+    <text x="253" y="208" text-anchor="middle" class="small soft">≤200 MiB expanded</text>
+  </g>
+
+  <g aria-label="Secure package property parsing">
+    <rect class="focus" x="348" y="102" width="150" height="124" rx="7"/>
+    <text x="423" y="126" text-anchor="middle" class="eyebrow accent-text">03 · PARSER</text>
+    <text x="423" y="151" text-anchor="middle" class="heading ink">Property XML</text>
+    <text x="423" y="173" text-anchor="middle" class="body muted">Core · Extended</text>
+    <text x="423" y="194" text-anchor="middle" class="body muted">Custom</text>
+    <text x="423" y="208" text-anchor="middle" class="small soft">DTD / external off</text>
+  </g>
+
+  <g aria-label="Separate cleaned package">
+    <rect class="node" x="518" y="102" width="150" height="124" rx="7"/>
+    <text x="593" y="126" text-anchor="middle" class="eyebrow muted">04 · OUTPUT</text>
+    <text x="593" y="151" text-anchor="middle" class="heading ink">New archive</text>
+    <text x="593" y="173" text-anchor="middle" class="body muted">other parts copied</text>
+    <text x="593" y="194" text-anchor="middle" class="small soft">ZIP times normalized</text>
+    <text x="593" y="208" text-anchor="middle" class="small soft">original untouched</text>
+  </g>
+
+  <g aria-label="Independent output verification">
+    <rect class="focus" x="688" y="102" width="150" height="124" rx="7"/>
+    <text x="763" y="126" text-anchor="middle" class="eyebrow accent-text">05 · VERIFY</text>
+    <text x="763" y="151" text-anchor="middle" class="heading ink">Reopen package</text>
+    <text x="763" y="173" text-anchor="middle" class="body muted">ZIP + XML parse</text>
+    <text x="763" y="194" text-anchor="middle" class="small soft">0 property elements</text>
+    <text x="763" y="208" text-anchor="middle" class="small soft">atomic publish</text>
+  </g>
+
+  <g aria-label="User saves the verified copy">
+    <rect class="node" x="858" y="102" width="150" height="124" rx="7"/>
+    <text x="933" y="126" text-anchor="middle" class="eyebrow muted">06 · USER</text>
+    <text x="933" y="151" text-anchor="middle" class="heading ink">Save copy</text>
+    <text x="933" y="173" text-anchor="middle" class="body muted">system document UI</text>
+    <text x="933" y="194" text-anchor="middle" class="small soft">user chooses path</text>
+    <text x="933" y="208" text-anchor="middle" class="small soft">no network upload</text>
+  </g>
+
+  <line x1="28" y1="244" x2="1008" y2="244" class="rule" stroke-width="1"/>
+  <text x="28" y="263" class="small muted">PACKAGE PROPERTIES ONLY · NOT DOCUMENT ANONYMIZATION</text>
+  <text x="28" y="300" class="body muted">May remain: body text · comments · revisions · custom XML · embedded files · thumbnails · other metadata</text>
+  <text x="28" y="324" class="small soft">PDF · macro-enabled · encrypted · signed · strict-OOXML packages are unsupported</text>
+  <text x="1008" y="344" text-anchor="end" class="small soft">LOCAL PROCESSING · NO TELEMETRY</text>
+</svg>

@@ -152,7 +152,7 @@ The Rust protocol core and Android JNI adapter implement device identity, encryp
 The application stores no client IP address and has no request-body/header logging middleware. It receives client connection metadata at the network layer, however, and the external TLS reverse proxy or host may log IP addresses, paths, headers, body sizes, and request timing under its own configuration. The service refuses to bind to a non-loopback address. Remote deployment requires a TLS reverse proxy on the same host forwarding to the loopback listener. The relay still sees space IDs, message IDs, timestamps, packet sizes, public device fingerprints and access patterns.
 
 
-## Multi-format metadata inspection and scrubbing
+## Image and Office Open XML metadata inspection and scrubbing
 
 The Android file-picker flow stages only the user-selected image in the app cache and calls `shared/rust/pcage-metadata` through `shared/rust/pcage-metadata-jni`. It supports JPEG, PNG, and WebP with a 100 MiB input cap. Inspection does not modify the selected file. Scrubbing writes a separate temporary copy, validates the output with a second parser pass, and offers it to the user only when no metadata recognized by the parser remains. The input file is never overwritten and no image bytes are uploaded.
 
@@ -202,3 +202,12 @@ The Go `verify-pwned-attestation` command verifies the signature and exact manif
 ![California DROP follow-up data flow](diagrams/california-drop-follow-up.svg)
 
 The Android LocalRightsRequestStore persists only two optional user-reported dates for a California DROP checklist: the date the user says they submitted the official request and the date they last checked the official profile. These fields share the existing purpose-bound AES-256-GCM rights-tracker envelope; legacy records without the fields remain readable. CaliforniaDropFollowUpPlanner derives the first suggested profile check from the 90-day initial status window and later dates from the 45-day / 30-day broker processing transition. A check made before the initial 90-day date does not restart or postpone that initial window. CaliforniaDropFollowUpOverviewBuilder validates and classifies at most 100 date-only entries into awaiting-submission, initial-window, upcoming, due-today and overdue states; its sorted review queue is connected to the existing per-entry tracker actions. The presenter never renders the local record reference. The overview is calculated only when the tracker is opened. There is no DROP API client, identifier collection, notification, background worker, or automatic submission path.
+
+
+### Office Open XML package-property adapter
+
+The Android file picker also accepts transitional DOCX, XLSX and PPTX packages. The Kotlin/JVM adapter validates the package's main-document relationship and content-type override, rejects duplicate/non-canonical paths and digitally signed packages, bounds archive entries and expanded sizes, checks compression ratios and CRC32 values, and parses the three package-property parts with DTD and external resource access disabled. It replaces only the Core, Extended and Custom property roots, normalizes ZIP entry timestamps, copies other entry payloads, writes a separate temporary archive, reopens it and verifies that the three property roots contain no remaining property elements before atomic publication.
+
+![Office Open XML metadata-cleaning flow](diagrams/office-open-xml-metadata.svg)
+
+This does not anonymize the document. Comments, tracked changes, author names in body content, custom XML, embedded files, thumbnails and other metadata may remain. Macro-enabled, encrypted, signed, strict-OOXML, PDF and unrelated ZIP packages are rejected or unsupported. Physical Android device and document-provider behavior remain verification gates.
