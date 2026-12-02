@@ -198,3 +198,10 @@ The Android metadata picker also accepts transitional DOCX, XLSX and PPTX. The K
 ![Office Open XML metadata-cleaning flow](../../docs/diagrams/office-open-xml-metadata.svg)
 
 This is not document anonymization. Comments, tracked changes, body text, custom XML, embedded files, thumbnails and other metadata may remain. Macro-enabled, encrypted, signed, strict-OOXML, PDF and unrelated ZIP files are unsupported. Percent-encoded internal relationship targets are rejected rather than normalized. Android document-provider and Office application openability checks remain physical-device gates.
+
+ 
+## User-selected router DNS evidence (partial)
+
+The main Android screen accepts one user-selected file in the documented PrivaCage JSON Lines contract. The Storage Access Framework picker is user-mediated; the app does not request broad storage permission or persist a URI grant. The stream is capped at 1 MiB, 5,000 events and 4,096 characters per line. UTF-8, exact field sets, duplicate JSON keys, UTC timestamps and hostnames are validated before any result is rendered. The summary groups source-reported forwarded/blocked/dropped events and may add bundled tracker-catalog context.
+
+The import is a one-shot in-memory review. It is not written to encrypted device DNS history, included in audit exports, uploaded, or used to change DNS rules. The source label and event records are self-asserted and unsigned; a forwarded DNS query does not prove a connection or data transfer. Only the PrivaCage v1 portable schema is supported. Vendor-native router formats, provider/OEM behavior and physical-device validation remain outstanding. See [the interchange contract](../../docs/formats/router-dns-evidence-v1.md).

@@ -59,3 +59,4 @@ The first useful release should prioritize Android APK inspection, local VPN-bas
 ## Source maintenance
 
 The original research sources were checked on 25 October 2026; the PrivacySentry assessment's repository, license and toolchain sources were re-opened on 14 November 2026. The dates shown refer to source publication/effective status where available, not a promise that the linked page will remain unchanged. Before a legal template or OS-specific implementation ships, re-open the current official source and add a review date to the corresponding implementation issue.
+- [19 — Router DNS evidence import](19-router-dns-evidence-import.md): Android document selection, strict portable JSONL contract, and source-trust boundaries (reviewed 2 December 2026).

@@ -134,3 +134,8 @@ The password field is excluded from view-state saving and autofill, cleared befo
 ## Office Open XML metadata cleaning
 
 | Office Open XML package-property scrubber | Android accepts transitional DOCX/XLSX/PPTX, validates the package relationship/content type and bounded ZIP/XML structure, removes only Core/Extended/Custom property elements, normalizes ZIP entry timestamps, checks entry CRCs and independently reopens the output before atomic publication. | This is not document anonymization. Body text, comments, revisions, custom XML, embedded files, thumbnails and other metadata may remain. Macro-enabled, encrypted, signed, strict-OOXML, PDF and unrelated ZIP packages are unsupported. Device/document-provider validation remains pending. |
+
+ 
+## Router DNS evidence import boundary (partial)
+
+The Android importer accepts only the PrivaCage v1 JSONL contract after an explicit user document selection. Input is capped at 1 MiB, 5,000 events and 4,096 characters per line; malformed UTF-8, duplicate JSON keys, unknown fields, invalid timestamps and invalid hostnames fail the entire import. The summary is bounded and labels the source as self-asserted. The file is not persisted, uploaded, merged into local phone DNS history, or used to change DNS rules. No client/device identifiers are accepted. There is no router identity, signature, completeness or connection verification. Vendor-native adapters and document-provider/OEM validation remain outstanding.

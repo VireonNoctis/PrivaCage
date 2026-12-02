@@ -238,6 +238,10 @@ Read the [Windows tool guide](apps/windows/README.md) and [Windows privacy resea
 - The website remains Svelte 5. Next.js/TSX is a React framework and is not mixed into the existing Svelte component tree.
 - iOS work must stay within Apple's sandbox and approved NetworkExtension entitlements. An ordinary iOS app cannot scan other apps' executable binaries or override their permissions.
 
+## User-selected router DNS evidence
+
+Android can review a user-authorized router/resolver export after conversion to the [PrivaCage v1 JSONL contract](docs/formats/router-dns-evidence-v1.md). This is a bounded, one-shot in-memory review, not router discovery or LAN scanning. Vendor-native formats, source authentication and physical-device/provider validation remain incomplete.
+
 ## Architecture and repository map
 
 ```text

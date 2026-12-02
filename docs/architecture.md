@@ -211,3 +211,10 @@ The Android file picker also accepts transitional DOCX, XLSX and PPTX packages. 
 ![Office Open XML metadata-cleaning flow](diagrams/office-open-xml-metadata.svg)
 
 This does not anonymize the document. Comments, tracked changes, author names in body content, custom XML, embedded files, thumbnails and other metadata may remain. Macro-enabled, encrypted, signed, strict-OOXML, PDF and unrelated ZIP packages are rejected or unsupported. Physical Android device and document-provider behavior remain verification gates.
+
+ 
+## User-selected router DNS evidence (partial)
+
+The Android user selects one document through the Storage Access Framework. A strict UTF-8 JSONL parser enforces exact schema fields, canonical UTC timestamps, hostname normalization, a 1 MiB file limit, a 5,000-event limit and a 4,096-character line limit. The presenter groups only the selected file's source-reported DNS actions and optionally adds the existing bundled catalogue's endpoint context.
+
+This path is deliberately separate from the phone's encrypted DNS history. It does not persist the URI grant, write an event store, alter rules, make a router request, or upload data. The source label and records are unsigned user-supplied claims. A vendor-specific adapter must define and test its own mapping before a router format can be called supported. The interchange contract is [router-dns-evidence-v1.md](formats/router-dns-evidence-v1.md).

@@ -46,6 +46,7 @@ internal object PrivaCageDesign {
         "PRIVACY HARDENING",
         "DNS PRIVACY",
         "DNS ROUTE DIAGNOSTICS",
+        "ROUTER / RESOLVER EVIDENCE",
         "PRIVACY AUDIT EXPORT",
         "ENCRYPTED DEVICE SYNC",
         "INSTALL QUEUE",
@@ -343,6 +344,7 @@ internal object PrivaCageDesign {
         "PRIVACY HARDENING" -> "HARDENING"
         "DNS PRIVACY" -> "DNS"
         "DNS ROUTE DIAGNOSTICS" -> "ROUTE"
+        "ROUTER / RESOLVER EVIDENCE" -> "ROUTER LOGS"
         "PRIVACY AUDIT EXPORT" -> "AUDIT"
         "ENCRYPTED DEVICE SYNC" -> "SYNC"
         "INSTALL QUEUE" -> "QUEUE"

@@ -55,6 +55,8 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.security.MessageDigest
 import java.util.concurrent.Executor
+import java.util.concurrent.Executors
+import java.util.concurrent.Future
 
 internal object DnsVpnDisclosure {
     const val COVERAGE =
@@ -90,6 +92,12 @@ class MainActivity : Activity() {
     @Suppress("NewApi")
     private var cellularSecurityMonitor: CellularSecurityMonitor? = null
     private var dnsActivityChangeReviewController: DnsActivityChangeReviewController? = null
+    private lateinit var routerDnsEvidenceText: TextView
+    private val routerDnsEvidenceExecutor = Executors.newSingleThreadExecutor { task ->
+        Thread(task, "PrivaCage-router-dns-import").apply { isDaemon = true }
+    }
+    private var routerDnsEvidenceImportTask: Future<*>? = null
+    private var routerDnsEvidenceImportGeneration = 0L
     private var apkTrackerCatalog: List<TrackerSignature> = emptyList()
     @Volatile private var trackerCatalogLoadComplete = false
     @Volatile private var trackerCatalogLoadFailure: String? = null
@@ -1094,6 +1102,27 @@ class MainActivity : Activity() {
             }
         }, matchWidth())
         root.addView(TextView(this).apply {
+            text = "ROUTER / RESOLVER EVIDENCE"
+            textSize = 16f
+            setPadding(0, dp(20), 0, dp(4))
+        })
+        root.addView(TextView(this).apply {
+            text = "Review only a router or resolver export you are authorized to inspect, after converting it to the documented PrivaCage JSONL format. The file is read once, capped at 1 MiB / 5,000 events, and kept in memory only. The source label is self-asserted; no router identity or signature is verified. This does not scan your network or merge data into phone DNS history."
+            textSize = 12f
+            setPadding(0, 0, 0, dp(6))
+        }, matchWidth())
+        routerDnsEvidenceText = TextView(this).apply {
+            text = "No router DNS evidence has been selected."
+            textSize = 12f
+            setPadding(0, dp(8), 0, dp(8))
+        }
+        root.addView(routerDnsEvidenceText, matchWidth())
+        root.addView(Button(this).apply {
+            text = "Select router DNS evidence (JSONL)"
+            setOnClickListener { chooseRouterDnsEvidence() }
+        }, matchWidth())
+
+        root.addView(TextView(this).apply {
             text = "PRIVACY AUDIT EXPORT"
             textSize = 16f
             setPadding(0, dp(20), 0, dp(4))
@@ -1693,10 +1722,20 @@ class MainActivity : Activity() {
             REQUEST_METADATA_SCRUB_OUTPUT -> saveScrubbedMedia(resultCode, data?.data)
             REQUEST_SYNC_RECOVERY_EXPORT -> writeSyncRecoveryBundle(resultCode, data?.data)
             REQUEST_SYNC_RECOVERY_IMPORT -> readSyncRecoveryBundle(resultCode, data?.data)
+            REQUEST_ROUTER_DNS_EVIDENCE_IMPORT -> readRouterDnsEvidence(resultCode, data?.data)
         }
     }
 
+    override fun onStop() {
+        cancelRouterDnsEvidenceImport(
+            "Router DNS evidence import cancelled because PrivaCage left the foreground. No file was saved."
+        )
+        super.onStop()
+    }
+
     override fun onDestroy() {
+        cancelRouterDnsEvidenceImport(clearDisplay = true)
+        routerDnsEvidenceExecutor.shutdownNow()
         dnsActivityChangeReviewController?.close()
         dnsActivityChangeReviewController = null
         stopCellularSecurityMonitor()
@@ -2539,6 +2578,80 @@ class MainActivity : Activity() {
                 }
             }
             .show()
+    }
+
+    private fun chooseRouterDnsEvidence() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "*/*"
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf("application/json", "application/x-ndjson", "text/plain")
+            )
+        }
+        try {
+            startActivityForResult(intent, REQUEST_ROUTER_DNS_EVIDENCE_IMPORT)
+        } catch (_: Exception) {
+            routerDnsEvidenceText.text =
+                "Android's document picker could not be opened. No router evidence was read."
+        }
+    }
+
+    private fun readRouterDnsEvidence(resultCode: Int, uri: Uri?) {
+        if (resultCode != RESULT_OK || uri == null) {
+            cancelRouterDnsEvidenceImport()
+            routerDnsEvidenceText.text = "Router DNS evidence import cancelled. No file was read or saved."
+            return
+        }
+
+        cancelRouterDnsEvidenceImport()
+        val requestId = routerDnsEvidenceImportGeneration
+        routerDnsEvidenceText.text = "Reading and validating the selected router DNS export..."
+        try {
+            routerDnsEvidenceImportTask = routerDnsEvidenceExecutor.submit {
+                val rendered = try {
+                    val input = contentResolver.openInputStream(uri)
+                        ?: throw IOException("The selected document could not be opened.")
+                    val document = input.use(RouterDnsEvidenceImporter::parse)
+                    val catalog = if (trackerCatalogLoadComplete && trackerCatalogLoadFailure == null) {
+                        apkTrackerCatalog.toList()
+                    } else {
+                        null
+                    }
+                    RouterDnsEvidencePresenter.render(document, catalog)
+                } catch (exception: RouterDnsEvidenceFormatException) {
+                    "Router DNS evidence rejected: " + (exception.message ?: "unsupported or invalid format")
+                } catch (_: Exception) {
+                    "Could not read the selected router DNS evidence. Existing phone DNS history was not changed."
+                }
+
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed && requestId == routerDnsEvidenceImportGeneration) {
+                        routerDnsEvidenceText.text = rendered
+                        routerDnsEvidenceImportTask = null
+                    }
+                }
+            }
+        } catch (_: Exception) {
+            routerDnsEvidenceImportTask = null
+            routerDnsEvidenceText.text = "Router DNS evidence import could not start. No file was saved."
+        }
+    }
+
+    private fun cancelRouterDnsEvidenceImport(
+        message: String? = null,
+        clearDisplay: Boolean = false
+    ) {
+        routerDnsEvidenceImportGeneration += 1
+        val task = routerDnsEvidenceImportTask
+        routerDnsEvidenceImportTask = null
+        task?.cancel(true)
+        if (::routerDnsEvidenceText.isInitialized) {
+            when {
+                clearDisplay -> routerDnsEvidenceText.text = ""
+                task != null && message != null -> routerDnsEvidenceText.text = message
+            }
+        }
     }
 
     private fun chooseMetadataFile() {
@@ -4724,6 +4837,7 @@ class MainActivity : Activity() {
         private const val REQUEST_METADATA_SCRUB_OUTPUT = 4112
         private const val REQUEST_SYNC_RECOVERY_EXPORT = 4113
         private const val REQUEST_SYNC_RECOVERY_IMPORT = 4114
+        private const val REQUEST_ROUTER_DNS_EVIDENCE_IMPORT = 4125
         private const val MAX_AUDIT_ITEMS_TO_DISPLAY = 80
         private const val PROFILE_FORMAT_VERSION = 2
     }
