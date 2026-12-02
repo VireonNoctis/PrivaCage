@@ -244,6 +244,43 @@ class RouterDnsEvidenceImporterTest {
     }
 
     @Test
+    fun rendererCapsLongHostnamesAndCatalogueContextByCharacterCount() {
+        val longTimestamp = "2026-12-02T08:10:00.123456789Z"
+        val hostnames = (0 until RouterDnsEvidencePresenter.MAX_RENDERED_HOSTNAMES).map { index ->
+            "a".repeat(63) + "." +
+                "b".repeat(63) + "." +
+                "c".repeat(63) + "." +
+                ("x".repeat(58) + index.toString().padStart(3, '0'))
+        }
+        val lines = buildList {
+            add(header())
+            hostnames.forEach { hostname ->
+                add(event(hostname = hostname, observedAt = longTimestamp))
+            }
+        }
+        val document = parse(*lines.toTypedArray())
+        val catalog = listOf(
+            TrackerSignature(
+                id = "long-hostnames",
+                name = "n".repeat(200),
+                category = "analytics",
+                domains = hostnames,
+                sdkPatterns = emptyList(),
+                confidence = "high",
+                status = "active",
+                lastVerified = "2026-11-20",
+                evidence = listOf(TrackerEvidence("https://example.org/evidence", "Test source"))
+            )
+        )
+
+        val rendered = RouterDnsEvidencePresenter.render(document, catalog)
+
+        assertEquals(RouterDnsEvidencePresenter.MAX_OUTPUT_CHARS, rendered.length)
+        assertTrue(rendered.contains("Output capped at 24,576 characters"))
+        assertTrue(rendered.endsWith("]\n"))
+    }
+
+    @Test
     fun parserOutputContainsNoClientOrDeviceIdentityFields() {
         val document = parse(header(), event())
         assertFalse(document.toString().contains("client_ip"))

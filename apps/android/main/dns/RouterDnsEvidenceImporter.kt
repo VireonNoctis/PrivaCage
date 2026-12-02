@@ -240,7 +240,7 @@ internal object RouterDnsEvidencePresenter {
     const val MAX_OUTPUT_CHARS = 24 * 1024
     private const val MAX_CONTEXT_CHARS = 220
     private const val OUTPUT_LIMIT_NOTICE =
-        "\n[Output capped at 24 KiB. Import a smaller evidence file to inspect more detail.]\n"
+        "\n[Output capped at 24,576 characters. Import a smaller evidence file to inspect more detail.]\n"
 
     private data class HostSummary(
         val hostname: String,

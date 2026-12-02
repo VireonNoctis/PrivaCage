@@ -15,6 +15,7 @@ PrivaCage can review a user-selected router or resolver export only after it has
 - Maximum file size: 1 MiB.
 - Maximum events: 5,000.
 - Maximum line length: 4,096 characters.
+- Maximum rendered preview: 24,576 characters; excess output is truncated with an explicit notice.
 - Timestamps use canonical UTC ISO-8601 Instant notation ending in Z.
 - Unknown fields, duplicate JSON keys, invalid hostnames, malformed UTF-8, and unsupported schema versions fail the entire import. No partial result is displayed.
 
