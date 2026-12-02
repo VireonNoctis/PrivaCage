@@ -188,11 +188,7 @@ internal object OfficeOpenXmlMetadataScrubber {
                             val original = readEntryBytes(archive, entry, MAX_METADATA_XML_BYTES)
                             try {
                                 val root = parsePropertyPart(entry.name, original)
-                                if (countDirectElementChildren(root) > 0) {
-                                    destination.write(checkNotNull(replacementFor(entry.name)))
-                                } else {
-                                    destination.write(original)
-                                }
+                                destination.write(checkNotNull(replacementFor(entry.name)))
                             } finally {
                                 original.fill(0)
                             }
@@ -330,7 +326,7 @@ internal object OfficeOpenXmlMetadataScrubber {
                 throw IOException("Office ZIP contains an invalid zero-length compressed entry.")
             }
             if (entry.compressedSize > 0L &&
-                entry.size / entry.compressedSize > MAX_COMPRESSION_RATIO
+                entry.size.toDouble() / entry.compressedSize.toDouble() > MAX_COMPRESSION_RATIO.toDouble()
             ) {
                 throw IOException("Office ZIP contains an entry with an excessive compression ratio.")
             }

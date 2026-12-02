@@ -431,11 +431,11 @@ class MainActivity : Activity() {
             }
         }, matchWidth())
         root.addView(Button(this).apply {
-            text = "Inspect / scrub image metadata (JPEG, PNG, WebP)"
+            text = "Inspect / scrub image and Office metadata"
             setOnClickListener { chooseMetadataFile() }
         }, matchWidth())
         root.addView(Button(this).apply {
-            text = "Share latest saved cleaned image"
+            text = "Share latest saved cleaned file"
             setOnClickListener { shareLastScrubbedMedia() }
         }, matchWidth())
         root.addView(Button(this).apply {
@@ -2544,33 +2544,55 @@ class MainActivity : Activity() {
     private fun chooseMetadataFile() {
         val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
             addCategory(Intent.CATEGORY_OPENABLE)
-            type = "image/*"
-            putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("image/jpeg", "image/png", "image/webp"))
+            type = "*/*"
+            putExtra(
+                Intent.EXTRA_MIME_TYPES,
+                arrayOf(
+                    "image/jpeg",
+                    "image/png",
+                    "image/webp",
+                    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+                )
+            )
         }
         startActivityForResult(intent, REQUEST_METADATA_SCRUB_INPUT)
     }
 
     private fun inspectSelectedMedia(resultCode: Int, uri: Uri?) {
         if (resultCode != RESULT_OK || uri == null) {
-            statusText.text = "Image metadata inspection cancelled."
+            statusText.text = "Metadata inspection cancelled."
             return
         }
         pendingMetadataInput?.delete()
         pendingMetadataInput = null
         pendingScrubbedMedia?.delete()
         pendingScrubbedMedia = null
-        statusText.text = "Inspecting the selected image locally. No network request is made."
+        statusText.text = "Inspecting the selected file locally. No network request is made."
         Thread({
             var staged: File? = null
             try {
                 staged = stageSelectedMedia(uri)
-                val inspection = metadataScrubber.inspect(staged)
+                val officeInspection = OfficeOpenXmlMetadataScrubber.inspectIfSupported(staged)
+                val imageInspection = if (officeInspection == null) {
+                    metadataScrubber.inspect(staged)
+                } else {
+                    null
+                }
                 val inspectedFile = staged
                 staged = null
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
                         pendingMetadataInput = inspectedFile
-                        showMetadataInspection(inspectedFile, inspection)
+                        if (officeInspection != null) {
+                            showOfficeMetadataInspection(inspectedFile, officeInspection)
+                        } else {
+                            showMetadataInspection(
+                                inspectedFile,
+                                imageInspection ?: throw IllegalStateException("Image inspection result is missing.")
+                            )
+                        }
                     } else {
                         inspectedFile.delete()
                     }
@@ -2579,13 +2601,137 @@ class MainActivity : Activity() {
                 val message = exception.message ?: "The selected file could not be inspected safely."
                 runOnUiThread {
                     if (!isFinishing && !isDestroyed) {
-                        statusText.text = "Image metadata inspection failed: " + message
+                        statusText.text = "Metadata inspection failed: " + message
                     }
                 }
             } finally {
                 staged?.delete()
             }
         }, "PrivaCage-metadata-inspect").start()
+    }
+
+    private fun showOfficeMetadataInspection(input: File, report: OfficeMetadataReport) {
+        val limitations = report.warnings.joinToString(separator = "\n- ", prefix = "\n\nLimits:\n- ")
+        val message = buildString {
+            append("Format: ").append(report.format.uppercase()).append("\n")
+            append("Input size: ").append(report.inputBytes).append(" bytes\n\n")
+            append(report.inspectionSummary())
+            if (report.metadataEntriesRemoved == 0) {
+                append("\n\nNo package-level properties recognized by this parser were found.")
+            } else {
+                append("\n\nThe listed package properties can be removed in a separate copy.")
+            }
+            append("\n\nThe original file will remain unchanged.")
+            append(limitations)
+        }
+        AlertDialog.Builder(this)
+            .setTitle("Office document metadata inspection")
+            .setMessage(message)
+            .setNegativeButton("Cancel") { _, _ ->
+                if (pendingMetadataInput == input) pendingMetadataInput = null
+                input.delete()
+                statusText.text = "Inspection cancelled. The selected original was not changed."
+            }
+            .setPositiveButton("Create cleaned copy") { _, _ ->
+                if (pendingMetadataInput == input) pendingMetadataInput = null
+                createScrubbedOfficeDocument(input, report.format)
+            }
+            .setOnCancelListener {
+                if (pendingMetadataInput == input) pendingMetadataInput = null
+                input.delete()
+                statusText.text = "Inspection dismissed. Temporary input copy deleted."
+            }
+            .show()
+    }
+
+    private fun createScrubbedOfficeDocument(input: File, format: String) {
+        val extension = metadataExtension(format)
+        val mimeType = metadataMimeType(format)
+        statusText.text = "Removing recognized Office package properties and verifying the cleaned archive..."
+        Thread({
+            var cleaned: File? = null
+            try {
+                cleaned = File.createTempFile("privacage-cleaned-", ".$extension", cacheDir)
+                val result = OfficeOpenXmlMetadataScrubber.scrub(input, cleaned)
+                val verification = OfficeOpenXmlMetadataScrubber.inspectIfSupported(
+                    cleaned,
+                    OfficeOpenXmlMetadataScrubber.MAX_OUTPUT_BYTES
+                ) ?: throw IOException("The cleaned Office copy is not a supported package.")
+                if (verification.format != format || verification.metadataEntriesRemoved != 0) {
+                    throw IOException("The cleaned Office copy did not pass its second metadata inspection.")
+                }
+                val completedFile = cleaned
+                cleaned = null
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        pendingScrubbedMedia = completedFile
+                        pendingScrubbedMediaExtension = extension
+                        pendingScrubbedMediaMime = mimeType
+                        showOfficeScrubbedMediaReport(result, verification)
+                    } else {
+                        completedFile.delete()
+                    }
+                }
+            } catch (exception: Exception) {
+                val message = exception.message ?: "The Office package could not be safely scrubbed."
+                runOnUiThread {
+                    if (!isFinishing && !isDestroyed) {
+                        statusText.text = "Metadata removal failed: " + message + ". The original was not modified."
+                    }
+                }
+            } finally {
+                input.delete()
+                cleaned?.delete()
+            }
+        }, "PrivaCage-office-metadata-scrub").start()
+    }
+
+    private fun showOfficeScrubbedMediaReport(
+        removed: OfficeMetadataReport,
+        verification: OfficeMetadataReport
+    ) {
+        val extension = pendingScrubbedMediaExtension ?: metadataExtension(removed.format)
+        val mimeType = pendingScrubbedMediaMime ?: metadataMimeType(removed.format)
+        val message = buildString {
+            append("Format: ").append(removed.format.uppercase()).append("\n")
+            append("Input: ").append(removed.inputBytes).append(" bytes\n")
+            append("Cleaned copy: ").append(removed.outputBytes).append(" bytes\n\n")
+            append(removed.removedSummary())
+            append("\n\nVerification: an independent ZIP/XML parse found zero remaining core, extended or custom property elements.")
+            append("\nZIP entry timestamps were normalized.")
+            if (verification.metadataEntriesRemoved != 0) {
+                append("\nVerification failed; this copy must not be saved.")
+            }
+            removed.warnings.forEach { append("\n\nLIMITATION: ").append(it) }
+            append("\n\nThis is a package-property scrub, not document anonymization. Review the content and embedded files separately.")
+        }
+        statusText.text = "Office document processed locally. Review the report before saving."
+        AlertDialog.Builder(this)
+            .setTitle("Cleaned Office document report")
+            .setMessage(message)
+            .setNegativeButton("Discard cleaned copy") { _, _ ->
+                pendingScrubbedMedia?.delete()
+                pendingScrubbedMedia = null
+                pendingScrubbedMediaExtension = null
+                pendingScrubbedMediaMime = null
+                statusText.text = "Cleaned copy discarded. The original file was not changed."
+            }
+            .setPositiveButton("Save cleaned copy") { _, _ ->
+                val saveIntent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+                    addCategory(Intent.CATEGORY_OPENABLE)
+                    type = mimeType
+                    putExtra(Intent.EXTRA_TITLE, "privacage-cleaned.$extension")
+                }
+                startActivityForResult(saveIntent, REQUEST_METADATA_SCRUB_OUTPUT)
+            }
+            .setOnCancelListener {
+                pendingScrubbedMedia?.delete()
+                pendingScrubbedMedia = null
+                pendingScrubbedMediaExtension = null
+                pendingScrubbedMediaMime = null
+                statusText.text = "Report dismissed. The temporary cleaned copy was deleted."
+            }
+            .show()
     }
 
     private fun showMetadataInspection(input: File, report: NativeMetadataReport) {
@@ -2714,14 +2860,18 @@ class MainActivity : Activity() {
         "jpeg" -> "jpg"
         "png" -> "png"
         "webp" -> "webp"
-        else -> throw IOException("Unsupported image format returned by the metadata core.")
+        "docx", "xlsx", "pptx" -> format
+        else -> throw IOException("Unsupported media or document format returned by the metadata processor.")
     }
 
     private fun metadataMimeType(format: String): String = when (format) {
         "jpeg" -> "image/jpeg"
         "png" -> "image/png"
         "webp" -> "image/webp"
-        else -> throw IOException("Unsupported image format returned by the metadata core.")
+        "docx" -> "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        "xlsx" -> "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+        "pptx" -> "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+        else -> throw IOException("Unsupported media or document format returned by the metadata processor.")
     }
 
     private fun stageSelectedMedia(uri: Uri): File {
@@ -2730,7 +2880,7 @@ class MainActivity : Activity() {
         var totalBytes = 0L
         try {
             val source = contentResolver.openInputStream(uri)
-                ?: throw IOException("The selected image could not be opened.")
+                ?: throw IOException("The selected file could not be opened.")
             source.use { input ->
                 FileOutputStream(staged).use { output ->
                     while (true) {
@@ -2767,7 +2917,7 @@ class MainActivity : Activity() {
             val send = Intent(Intent.ACTION_SEND).apply {
                 type = mimeType
                 putExtra(Intent.EXTRA_STREAM, uri)
-                clipData = ClipData.newUri(contentResolver, "PrivaCage verified cleaned image", uri)
+                clipData = ClipData.newUri(contentResolver, "PrivaCage verified cleaned file", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivity(Intent.createChooser(send, "Share verified cleaned copy"))
@@ -2786,19 +2936,19 @@ class MainActivity : Activity() {
         pendingScrubbedMediaMime = null
         if (resultCode != RESULT_OK || uri == null) {
             cleaned?.delete()
-            statusText.text = "Cleaned image was not saved; temporary output deleted."
+            statusText.text = "Cleaned file was not saved; temporary output deleted."
             return
         }
         if (cleaned == null || !cleaned.isFile) {
-            statusText.text = "Cleaned image is no longer available; inspect and scrub the file again."
+            statusText.text = "Cleaned file is no longer available; inspect and scrub the file again."
             return
         }
         if (mimeType.isNullOrBlank()) {
             cleaned.delete()
-            statusText.text = "The cleaned image's verified format was lost. The temporary output was deleted; inspect the image again."
+            statusText.text = "The cleaned file's verified format was lost. The temporary output was deleted; inspect the image again."
             return
         }
-        statusText.text = "Saving the verified cleaned image locally."
+        statusText.text = "Saving the verified cleaned file locally."
         Thread({
             val buffer = ByteArray(8_192)
             try {
@@ -2818,13 +2968,13 @@ class MainActivity : Activity() {
                     if (!isFinishing && !isDestroyed) {
                         lastSavedScrubbedMediaUri = uri
                         lastSavedScrubbedMediaMime = mimeType
-                        statusText.text = "Verified cleaned image saved. The original was not modified. The share action will send only this saved cleaned copy."
+                        statusText.text = "Verified cleaned file saved. The original was not modified. The share action will send only this saved cleaned copy."
                     }
                 }
             } catch (exception: Exception) {
                 val message = exception.message ?: "The cleaned image could not be saved."
                 runOnUiThread {
-                    if (!isFinishing && !isDestroyed) statusText.text = "Saving cleaned image failed: " + message
+                    if (!isFinishing && !isDestroyed) statusText.text = "Saving cleaned file failed: " + message
                 }
             } finally {
                 buffer.fill(0)
