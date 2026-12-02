@@ -189,3 +189,12 @@ The shared Go command `verify-pwned-attestation` verifies the signature and exac
 ### California DROP follow-up reminders
 
 The Android rights tracker can record a user-reported California DROP submission date and the date the user last checked the official profile. Both dates remain inside the existing AES-256-GCM encrypted rights-request metadata envelope. Older tracker records without these optional fields remain readable and are upgraded on the next successful save. The planner suggests an initial profile check after the official up-to-90-day status window, then a 45-day reminder cadence through 31 December 2026 and a 30-day cadence from 1 January 2027, reflecting CalPrivacy's published AB 883 change. A status check before the initial window ends does not delay the first suggested check. The on-demand overview classifies up to 100 entries as awaiting a submission date, within the initial window, upcoming, due today or overdue; actionable entries are sorted first and selecting one opens its existing tracker actions. The local record reference is not rendered. These are user reminders, not consumer deadlines or resubmission instructions. The app never stores the DROP ID, identity details, identity documents, broker outcomes or submission receipts. No notification, background worker, network request or automated submission is added; the official profile remains the source of truth. Physical-device/Keystore lifecycle validation remains pending.
+
+
+## Office Open XML metadata cleaning
+
+The Android metadata picker also accepts transitional DOCX, XLSX and PPTX. The Kotlin/JVM adapter validates the main document relationship and content-type override, rejects duplicate or unsafe paths and signed packages, bounds ZIP entry count and expanded sizes, checks compression ratios and CRC32, and parses Core, Extended and Custom property XML with DTD and external XML access disabled. It replaces only those package-level property elements, normalizes ZIP entry timestamps, preserves other entry payloads, writes a separate archive and independently reopens it before atomic publication.
+
+![Office Open XML metadata-cleaning flow](../../docs/diagrams/office-open-xml-metadata.svg)
+
+This is not document anonymization. Comments, tracked changes, body text, custom XML, embedded files, thumbnails and other metadata may remain. Macro-enabled, encrypted, signed, strict-OOXML, PDF and unrelated ZIP files are unsupported. Android document-provider and Office application openability checks remain physical-device gates.

@@ -114,7 +114,7 @@ This is the delivery control matrix for the product vision in [READMEFINAL.md](.
 ## Current engineering snapshot — 30 November 2026
 
 - Pre-change PR #26 head: `59db99ec2200ac4def30f34f287b2189612fd4e9`.
-- This change adds a source-scoped Android DNS activity comparison to the existing encrypted-history reader and MainActivity. It does not alter the history schema or write a separate baseline.
+- This change adds bounded Android Office Open XML package-property cleaning to the existing metadata file workflow. It does not alter the Rust/JNI image parser or claim full document anonymization.
 - Exact-head CI is pending for the new code-bearing commit. Do not mark I13, T16, or P10 verified until the Android app/DNS, Android privacy, and DNS-policy workflows complete successfully.
 - Physical-device screen-reader/layout review, Android Keystore lifecycle, VPN routing, and resolver interoperability remain external validation gates.
 - The performance workflow completed, but its emulator benchmark step was skipped because the hosted runner did not expose readable/writable `/dev/kvm`; no performance measurements were collected.

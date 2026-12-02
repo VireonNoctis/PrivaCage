@@ -686,29 +686,29 @@ https://leginfo.legislature.ca.gov/faces/billNavClient.xhtml?bill_id=202520260AB
 Chaptered 27 September 2026. The bill changes the data-broker DROP processing interval from at least once every 45 days to at least once every 30 days. The source states the 30-day change is effective 1 January 2027. This is a broker-side processing requirement, not a consumer resubmission deadline. Checked 1 December 2026.
 
 
-<a id="s78"></a>
-### S78 — ECMA-376: Office Open XML File Formats
+<a id="s82"></a>
+### S82 — ECMA-376: Office Open XML File Formats
 
 https://ecma-international.org/publications-and-standards/standards/ecma-376/
 
 Checked 2 December 2026. ECMA-376 defines Office Open XML vocabularies and packaging. Part 2 is Open Packaging Conventions (fifth edition, December 2021). Used to bound the first implementation to transitional DOCX/XLSX/PPTX package properties; this is not a claim of full document metadata removal.
 
-<a id="s79"></a>
-### S79 — Microsoft Learn: Open XML SDK for Office
+<a id="s83"></a>
+### S83 — Microsoft Learn: Open XML SDK for Office
 
 https://learn.microsoft.com/en-us/office/open-xml/open-xml-sdk
 
 Checked 2 December 2026. Microsoft describes Office Open XML files as ZIP and XML-based and references ISO/IEC 29500. Used to confirm the package relationship and content-type model.
 
-<a id="s80"></a>
-### S80 — Oracle Java API for XML Processing security guide
+<a id="s84"></a>
+### S84 — Oracle Java API for XML Processing security guide
 
 https://docs.oracle.com/en/java/javase/27/security/java-api-xml-processing-jaxp-security-guide.html
 
 Checked 2 December 2026. The JAXP security guide documents external-access properties and disabling DTD/external entity processing. The Android implementation applies these restrictions and fails closed if the runtime parser cannot accept them; physical Android runtime compatibility remains a device validation gate.
 
-<a id="s81"></a>
-### S81 — Oracle Java SE ZIP API
+<a id="s85"></a>
+### S85 — Oracle Java SE ZIP API
 
 https://docs.oracle.com/en/java/javase/21/docs/api/java.base/java/util/zip/package-summary.html
 
